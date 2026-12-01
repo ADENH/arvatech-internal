@@ -42,6 +42,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="hover:underline">
             Dasbor
           </Link>
+          <Link href="/project" className="hover:underline">
+            Project
+          </Link>
+          <Link href="/klien" className="hover:underline">
+            Klien
+          </Link>
           <Link href="/akun" className="hover:underline">
             Akun
           </Link>
