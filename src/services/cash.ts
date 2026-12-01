@@ -275,11 +275,3 @@ export async function listLinkableTermins(
     sisa: Math.max(0, r.amount - Number(r.paid)),
   }));
 }
-
-export async function listCategories(
-  actor: Actor,
-  database: DB = db,
-): Promise<{ id: string; kind: CategoryKind; name: string; active: boolean }[]> {
-  assertRole(actor, "viewer");
-  return database.select().from(category).orderBy(category.kind, category.name);
-}

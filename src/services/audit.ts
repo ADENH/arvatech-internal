@@ -85,3 +85,10 @@ export async function listAudit(
   const [{ total }] = await database.select({ total: count() }).from(auditLog).where(where);
   return { rows, total };
 }
+
+/** Distinct entity names present in the log, for the audit page's filter. */
+export async function listAuditEntities(actor: Actor, database: DB = db): Promise<string[]> {
+  assertRole(actor, "admin");
+  const rows = await database.selectDistinct({ entity: auditLog.entity }).from(auditLog).orderBy(auditLog.entity);
+  return rows.map((r) => r.entity);
+}

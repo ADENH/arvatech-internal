@@ -10,6 +10,10 @@ const DOMAIN_MESSAGES: Record<string, string> = {
   has_payments: "Project ini sudah punya catatan kas, jadi tidak bisa dihapus.",
   client_in_use: "Klien ini masih dipakai project, jadi tidak bisa dihapus.",
   termin_project_mismatch: "Termin itu milik project lain. Pilih termin dari project yang sama.",
+  last_admin: "Harus ada minimal satu admin aktif. Perubahan ini dibatalkan.",
+  email_taken: "Email itu sudah terdaftar.",
+  category_exists: "Kategori dengan nama itu sudah ada.",
+  import_locked: "Import sudah dikunci dan tidak bisa dibuka kembali.",
   client_internal: "Klien internal tidak bisa dihapus atau diganti namanya.",
 };
 

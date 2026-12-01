@@ -54,6 +54,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/akun" className="hover:underline">
             Akun
           </Link>
+          {actor.role === "admin" && (
+            <Link href="/pengaturan" className="hover:underline">
+              Pengaturan
+            </Link>
+          )}
         </nav>
         <span className="text-sm text-zinc-600">
           {actor.name} ({actor.role})
