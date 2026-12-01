@@ -14,6 +14,8 @@ export const user = pgTable("user", {
   totpEnabledAt: timestamp("totp_enabled_at"),
   totpFailedCount: integer("totp_failed_count").default(0).notNull(),
   totpLockedUntil: timestamp("totp_locked_until"),
+  // Last accepted TOTP time step (RFC 6238 counter); codes at or before it are rejected (replay guard).
+  totpLastStep: integer("totp_last_step"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()

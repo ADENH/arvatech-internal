@@ -18,6 +18,8 @@ export default defineConfig({
       BETTER_AUTH_URL: "http://localhost:3000",
       GOOGLE_CLIENT_ID: "test-google-client-id",
       GOOGLE_CLIENT_SECRET: "test-google-client-secret",
+      // Fixed 32-byte test key (base64) for TOTP secret encryption; never used outside tests.
+      TOTP_ENC_KEY: "dGVzdC10b3RwLWVuYy1rZXktMDEyMzQ1Njc4OWFiY2Q=",
     },
   },
 });

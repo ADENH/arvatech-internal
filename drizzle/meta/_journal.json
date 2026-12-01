@@ -15,6 +15,13 @@
       "when": 1796137897063,
       "tag": "0001_account_google_email",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796139091692,
+      "tag": "0002_user_totp_last_step",
+      "breakpoints": true
     }
   ]
 }
