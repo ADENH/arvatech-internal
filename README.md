@@ -5,9 +5,12 @@ Dashboard internal proyek & keuangan (Next.js 16, Postgres). Semua perintah node
 ## Dev
 
     cp .env.example .env          # opsional, untuk override lokal
+    docker compose run --rm dev npm install   # pertama kali / saat dependensi berubah
     docker compose up dev db mailpit
 
 App: http://localhost:3000, Mailpit: http://localhost:8025.
+
+Catatan: `DATABASE_URL` dan `TEST_DATABASE_URL` di `compose.yaml` menimpa nilai di `.env`.
 
 ## Test
 
