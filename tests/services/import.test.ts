@@ -83,6 +83,22 @@ describe("previewKas", () => {
     expect(() => parseCsv("a\n" + "1\n".repeat(5001))).toThrowError(/file_too_large/);
   });
 
+  it("treats a row with extra non-blank cells as an error instead of shifting columns", () => {
+    const csv = "Tanggal,Jumlah,Keterangan\n15/01/2026,1,500,Beli domain\n16/01/2026,2.000,Ok\n";
+    const m = { ...mapping };
+    const p = previewKas(csv, m);
+    expect(p.rows[0]).toEqual({ row: 2, ok: false, error: "Jumlah kolom (4) tidak sama dengan header (3)" });
+    expect(p.rows[1]).toMatchObject({ row: 3, ok: true });
+    expect(p.monthly).toEqual([{ month: "2026-01", masuk: 2_000, keluar: 0 }]);
+  });
+
+  it("accepts trailing empty cells beyond the header", () => {
+    const csv = "Tanggal,Jumlah,Keterangan\n15/01/2026,1.500.000,Ok,,\n";
+    const p = previewKas(csv, mapping);
+    expect(p.rows).toHaveLength(1);
+    expect(p.rows[0]).toMatchObject({ ok: true, value: { amount: 1_500_000, description: "Ok" } });
+  });
+
   it("reports an error when a keluar row has no default keluar category", () => {
     const p = previewKas(kasCsv, { ...mapping, defaultKeluarCategoryId: undefined });
     expect(p.rows.find((r) => r.row === 3)).toMatchObject({ ok: false });
@@ -145,6 +161,15 @@ describe("commitImport", () => {
     await expect(commitImport(admin, "kas", kasCsv, mapping, {}, testDb)).rejects.toMatchObject({ code: "preview_has_errors" });
     expect(await testDb.select().from(cashIn)).toHaveLength(0);
     expect(await testDb.select().from(importBatch)).toHaveLength(0);
+  });
+
+  it("refuses a file with a column-count mismatch unless skipInvalid", async () => {
+    const admin = await seedUser("admin");
+    const csv = "Tanggal,Jumlah,Keterangan\n15/01/2026,1,500,Beli domain\n16/01/2026,2.000,Ok\n";
+    await expect(commitImport(admin, "kas", csv, mapping, { skipInvalid: false }, testDb)).rejects.toMatchObject({
+      code: "preview_has_errors",
+    });
+    expect(await testDb.select().from(cashIn)).toHaveLength(0);
   });
 
   it("refuses a file with no importable rows instead of wiping the previous batch", async () => {

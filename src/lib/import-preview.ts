@@ -24,7 +24,7 @@ export type CsvTable = {
   /** Non-empty header names, trimmed, first occurrence only. */
   headers: string[];
   /** `row` is the 1-based record number counting the header as record 1 (equals the line number unless a field spans lines). */
-  records: { row: number; cells: Record<string, string> }[];
+  records: { row: number; cells: Record<string, string>; error?: string }[];
 };
 
 export function parseCsv(csv: string): CsvTable {
@@ -50,7 +50,12 @@ export function parseCsv(csv: string): CsvTable {
     names.forEach((n, col) => {
       if (n !== "" && !(n in cells)) cells[n] = (line[col] ?? "").trim();
     });
-    records.push({ row: i + 1, cells });
+    const extra = line.slice(names.length).some((c) => c.trim() !== "");
+    records.push({
+      row: i + 1,
+      cells,
+      ...(extra ? { error: `Jumlah kolom (${line.length}) tidak sama dengan header (${names.length})` } : {}),
+    });
   }
   return { headers, records };
 }
@@ -161,8 +166,12 @@ export function previewKas(csv: string, rawMapping: KasMapping, categories: Cate
   const rows: RowResult<KasValue>[] = [];
   const monthly = new Map<string, { masuk: number; keluar: number }>();
 
-  for (const { row, cells } of table.records) {
+  for (const { row, cells, error: shape } of table.records) {
     const err = (error: string) => rows.push({ row, ok: false, error });
+    if (shape) {
+      err(shape);
+      continue;
+    }
     const date = parseDateId(cells[m.date]);
     if (date === null) {
       err(`Tanggal tidak valid: "${cells[m.date]}"`);
@@ -238,8 +247,12 @@ export function previewProjects(csv: string, rawMapping: ProjectMapping): RowRes
   for (const [k, v] of Object.entries(m.statusValues ?? {})) statusMap.set(lower(k), v);
 
   const out: RowResult<ProjectValue>[] = [];
-  for (const { row, cells } of table.records) {
+  for (const { row, cells, error: shape } of table.records) {
     const err = (error: string) => out.push({ row, ok: false, error });
+    if (shape) {
+      err(shape);
+      continue;
+    }
     const warnings: string[] = [];
 
     let clientName = m.client ? cells[m.client] : "";
