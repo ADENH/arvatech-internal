@@ -6,6 +6,7 @@ import { CashflowChart, ProfitChart } from "@/components/dashboard/Charts";
 import { ProjectTable } from "@/components/dashboard/ProjectTable";
 import { StatusChips } from "@/components/dashboard/StatusChips";
 import { TerminList } from "@/components/dashboard/TerminList";
+import { parseTahun } from "@/components/dashboard/tahun";
 
 const panel = "min-w-0 rounded-lg border border-zinc-200 bg-white p-3";
 
@@ -13,10 +14,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const actor = await pageActor();
   if (!actor) return <Forbidden />;
   const sp = await searchParams;
-  const raw = Array.isArray(sp.tahun) ? sp.tahun[0] : sp.tahun;
   const today = todayJakarta();
   const currentYear = Number(today.slice(0, 4));
-  const parsed = raw && /^\d{4}$/.test(raw) ? Number(raw) : currentYear;
+  const parsed = parseTahun(sp.tahun, currentYear);
   // A year without data (or an invalid one) falls back to the current year.
   const first = await getDashboard(actor, parsed, today);
   const d = first.years.includes(parsed) ? first : await getDashboard(actor, currentYear, today);

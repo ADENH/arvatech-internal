@@ -44,12 +44,12 @@ export function CashflowChart({ data, incompleteBefore }: { data: MonthRow[]; in
             <YAxis tickFormatter={tick} tick={{ fontSize: 11 }} width={64} />
             <Tooltip formatter={tooltipFmt} />
             <Legend />
-            <Bar dataKey="masuk" name="Kas masuk">
+            <Bar dataKey="masuk" name="Kas masuk" fill={MASUK}>
               {d.map((r) => (
                 <Cell key={r.month} fill={r.complete ? MASUK : "url(#hatch-masuk)"} />
               ))}
             </Bar>
-            <Bar dataKey="keluar" name="Kas keluar">
+            <Bar dataKey="keluar" name="Kas keluar" fill={KELUAR}>
               {d.map((r) => (
                 <Cell key={r.month} fill={r.complete ? KELUAR : "url(#hatch-keluar)"} />
               ))}
@@ -73,7 +73,7 @@ export function ProfitChart({ data, incompleteBefore }: { data: MonthRow[]; inco
             <XAxis dataKey="bulan" tick={{ fontSize: 11 }} />
             <YAxis tickFormatter={tick} tick={{ fontSize: 11 }} width={64} />
             <Tooltip formatter={tooltipFmt} />
-            <Bar dataKey="net" name="Profit">
+            <Bar dataKey="net" name="Profit" fill={PROFIT}>
               {d.map((r) => (
                 <Cell key={r.month} fill={r.net < 0 ? NEG : PROFIT} fillOpacity={r.complete ? 1 : 0.3} />
               ))}

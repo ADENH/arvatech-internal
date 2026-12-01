@@ -7,6 +7,8 @@ import {
   totalNilaiProject, type MonthRow, type TerminFact,
 } from "@/domain/finance";
 import { assertRole, type Actor } from "@/lib/auth/actor";
+import { MAX_TAHUN, MIN_TAHUN } from "@/components/dashboard/tahun";
+import { DomainError } from "./errors";
 
 export type DashboardData = {
   year: number;
@@ -54,6 +56,9 @@ export async function getDashboard(
   database: DB = db,
 ): Promise<DashboardData> {
   assertRole(actor, "viewer");
+  if (!Number.isInteger(year) || year < MIN_TAHUN || year > MAX_TAHUN) {
+    throw new DomainError("invalid_input", { tahun: "Tahun tidak valid" });
+  }
 
   const [setRow] = await database.select().from(setting);
   const incompleteBefore = setRow?.dataLengkapSejak ?? "1970-01-01";

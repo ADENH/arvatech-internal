@@ -101,6 +101,13 @@ describe("getDashboard", () => {
     expect(d.kartu.piutang).toBe(50_000_000);
   });
 
+  it("rejects out-of-range years with invalid_input", async () => {
+    const viewer = await seedUser("viewer");
+    for (const y of [99, 1999, 2101, 2026.5]) {
+      await expect(getDashboard(viewer, y, TODAY)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+  });
+
   it("unauthenticated/unverified actor cannot load dashboard", async () => {
     const unverified = await seedUser("viewer", { mfaVerified: false });
     await expect(getDashboard(unverified, 2026, TODAY)).rejects.toMatchObject({ code: "mfa_required" });
