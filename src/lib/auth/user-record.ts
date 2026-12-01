@@ -22,7 +22,7 @@ export async function createUserRecord(db: DB, input: NewUserRecord): Promise<st
   if (existing) throw new Error("duplicate_email");
 
   const id = randomUUID();
-  // emailVerified stays false: the first magic-link sign-in proves the mailbox (Better Auth then marks it).
-  await db.insert(user).values({ id, email, name, role: input.role });
+  // The admin vouches for the company email. Google sign-in on it still needs Google's email_verified.
+  await db.insert(user).values({ id, email, name, role: input.role, emailVerified: true });
   return id;
 }

@@ -12,7 +12,7 @@ const MAGIC_LINK_MINUTES = 10;
 
 /**
  * Mail a sign-in link only to an active user's company email. Unknown or inactive addresses get
- * nothing, and delivery errors are logged, not raised: the endpoint answers identically either way.
+ * nothing, and delivery errors are logged, not raised. Runs in the background (see sendMagicLink).
  */
 async function deliverMagicLink(email: string, url: string): Promise<void> {
   try {
@@ -35,11 +35,24 @@ async function deliverMagicLink(email: string, url: string): Promise<void> {
   }
 }
 
+const pendingDeliveries = new Set<Promise<void>>();
+
+function trackDelivery(email: string, url: string): Promise<void> {
+  const p = deliverMagicLink(email, url).finally(() => pendingDeliveries.delete(p));
+  pendingDeliveries.add(p);
+  return p;
+}
+
+/** Resolves once every magic-link delivery started so far has finished (tests, graceful shutdown). */
+export async function flushMagicLinkDeliveries(): Promise<void> {
+  await Promise.all([...pendingDeliveries]);
+}
+
 /**
  * Users are created only by `createUserRecord` (CLI / admin service), never by Better Auth. Gates:
  * - magic link: `disableSignUp`, and mail goes only to an active user's company email;
- * - Google: provider `disableSignUp`; `validateUserInfo` refuses every `create-user`, links only to
- *   active users, and on returning sign-in requires the Google email to be the user's company email or
+ * - Google: provider `disableSignUp`; Google is not a trusted provider; `validateUserInfo` refuses every
+ *   `create-user`, links only Google-verified emails to active users, and on returning sign-in requires the Google email to be the user's company email or
  *   their linked Google email; client-supplied ID tokens are disabled (redirect flow only);
  * - every path: `user.create.before` refuses; `session.create.before` refuses inactive users;
  * - "Hubungkan Google" (`/link-social`) requires an active, MFA-verified session.
@@ -63,11 +76,15 @@ export function createAuth(opts: { google?: Partial<GoogleOptions> } = {}) {
     },
     account: {
       additionalFields: { email: { type: "string", required: false } },
-      accountLinking: { enabled: true, trustedProviders: ["google"], allowDifferentEmails: true },
+      // No trustedProviders: Google must itself vouch for the email (email_verified) before any link.
+      accountLinking: { enabled: true, allowDifferentEmails: true },
     },
     user: {
       validateUserInfo: async ({ user: info, source }) => {
         if (source.action === "create-user") return { error: "signup_disabled" };
+        // A provider identity is bound to a user only if the provider verified that email (belt and
+        // braces on top of the library's own check, whose defaults may change).
+        if (source.action !== "sign-in" && info.emailVerified !== true) return { error: "email_not_verified" };
         const userId = typeof info.id === "string" ? info.id : "";
         if (!(await isActiveUser(db, userId))) return { error: "access_denied" };
         if (source.action === "sign-in" && !(await isAllowedEmailForUser(db, userId, String(info.email ?? "")))) {
@@ -92,7 +109,11 @@ export function createAuth(opts: { google?: Partial<GoogleOptions> } = {}) {
         disableSignUp: true,
         expiresIn: MAGIC_LINK_MINUTES * 60,
         storeToken: "hashed",
-        sendMagicLink: ({ email, url }) => deliverMagicLink(email, url),
+        // Not awaited: lookup and SMTP run in the background, so the response takes the same path
+        // (and time) whether or not the address is registered. deliverMagicLink never rejects.
+        sendMagicLink: ({ email, url }) => {
+          void trackDelivery(email, url);
+        },
       }),
     ],
   });

@@ -12,7 +12,7 @@ const request = vi.hoisted(() => ({ headers: new Headers() }));
 vi.mock("next/headers", () => ({ headers: async () => request.headers }));
 
 import { sendMail } from "@/lib/mail";
-import { auth, createAuth } from "@/lib/auth/auth";
+import { auth, createAuth, flushMagicLinkDeliveries } from "@/lib/auth/auth";
 import { getActor, requireActor } from "@/lib/auth/actor";
 import { createUserRecord } from "@/lib/auth/user-record";
 
@@ -34,8 +34,11 @@ function cookieHeaders(res: Headers): Headers {
   return new Headers({ cookie: res.getSetCookie().map((c) => c.split(";")[0]).join("; ") });
 }
 
+/** Request a link and wait for the background delivery (lookup + send) to finish. */
 async function requestLink(email: string) {
-  return auth.api.signInMagicLink({ body: { email }, headers: new Headers() });
+  const res = await auth.api.signInMagicLink({ body: { email }, headers: new Headers() });
+  await flushMagicLinkDeliveries();
+  return res;
 }
 
 function tokenFromLastMail(): string {
@@ -56,10 +59,10 @@ async function signInWithLink(email: string): Promise<Headers> {
 }
 
 /** An unsigned Google ID token; only accepted by test instances that skip signature checks. */
-function idToken(sub: string, email: string): string {
+function idToken(sub: string, email: string, emailVerified = true): string {
   const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
-  const claims = { iss: "https://accounts.google.com", aud: "test", sub, email, email_verified: true, name: "Google Name", iat: now, exp: now + 600 };
+  const claims = { iss: "https://accounts.google.com", aud: "test", sub, email, email_verified: emailVerified, name: "Google Name", iat: now, exp: now + 600 };
   return `${enc({ alg: "RS256", typ: "JWT" })}.${enc(claims)}.c2ln`;
 }
 
@@ -115,6 +118,30 @@ describe("magic link", () => {
     expect(row.emailVerified).toBe(true);
   });
 
+  test("the response never waits for SMTP; the email still goes out", async () => {
+    await seedUser("viewer", { email: "budi@arvatech.test" });
+    let finished = false;
+    mailed.mockImplementationOnce(() => new Promise<void>((resolve) => setTimeout(() => ((finished = true), resolve()), 500)));
+
+    expect(await auth.api.signInMagicLink({ body: { email: "budi@arvatech.test" }, headers: new Headers() })).toEqual({ status: true });
+    expect(finished).toBe(false);
+
+    await flushMagicLinkDeliveries();
+    expect(finished).toBe(true);
+    expect(mailed).toHaveBeenCalledTimes(1);
+    expect(mailed.mock.calls[0][0]).toBe("budi@arvatech.test");
+  });
+
+  test("a failed send is logged and invisible to the requester", async () => {
+    await seedUser("viewer", { email: "budi@arvatech.test" });
+    mailed.mockRejectedValueOnce(new Error("smtp down"));
+
+    expect(await requestLink("budi@arvatech.test")).toEqual({ status: true });
+    const errorSpy = consoleSpies[0];
+    expect(errorSpy.mock.calls).toContainEqual(["magic link delivery failed:", "smtp down"]);
+    errorSpy.mockClear(); // expected log, not an unexpected one
+  });
+
   test("no cookie → no actor", async () => {
     expect(await getActor(new Headers())).toBeNull();
     await expect(requireActor()).rejects.toMatchObject({ code: "unauthenticated" });
@@ -137,8 +164,11 @@ describe("Google", () => {
   const testAuth = createAuth({ google: { disableIdTokenSignIn: false, verifyIdToken: async () => true } });
 
   /** Sign in with a (simulated) Google identity; returns the new session token. */
-  async function googleSignIn(sub: string, email: string): Promise<string> {
-    const res = await testAuth.api.signInSocial({ body: { provider: "google", idToken: { token: idToken(sub, email) } }, headers: new Headers() });
+  async function googleSignIn(sub: string, email: string, emailVerified = true): Promise<string> {
+    const res = await testAuth.api.signInSocial({
+      body: { provider: "google", idToken: { token: idToken(sub, email, emailVerified) } },
+      headers: new Headers(),
+    });
     if (!("token" in res) || !res.token) throw new Error("no session token");
     return res.token;
   }
@@ -172,6 +202,21 @@ describe("Google", () => {
     expect(acc).toMatchObject({ providerId: "google", accountId: "sub-1", email: "budi@arvatech.test" });
   });
 
+  test("a Google identity whose email is not verified by Google never links or signs in", async () => {
+    const a = await seedUser("editor", { email: "budi@arvatech.test" });
+    await testDb.delete(session).where(eq(session.userId, a.id));
+    await expect(googleSignIn("sub-attacker", "budi@arvatech.test", false)).rejects.toThrow();
+    expect(await testDb.select().from(session)).toHaveLength(0);
+    expect(await testDb.select().from(account)).toHaveLength(0);
+  });
+
+  test("a user registered with createUserRecord signs in with Google on the company email", async () => {
+    const id = await createUserRecord(testDb, { email: "ade@arvatech.test", name: "Ade", role: "admin" });
+    const token = await googleSignIn("sub-ade", "ade@arvatech.test");
+    const [s] = await testDb.select().from(session).where(eq(session.token, token));
+    expect(s).toMatchObject({ userId: id, mfaVerified: false });
+  });
+
   test("company email of an inactive user is refused", async () => {
     const a = await seedUser("editor", { email: "budi@arvatech.test", active: false });
     await testDb.delete(session).where(eq(session.userId, a.id));
@@ -194,14 +239,19 @@ describe("Google", () => {
   test("Hubungkan Google: linking a different email needs an MFA-verified session", async () => {
     const a = await seedUser("viewer", { email: "andi@arvatech.test" });
     const cookie = await signInWithLink("andi@arvatech.test");
-    const link = () =>
-      testAuth.api.linkSocialAccount({ body: { provider: "google", idToken: { token: idToken("sub-andi", "andi.pribadi@gmail.test") } }, headers: cookie });
+    const link = (emailVerified = true) =>
+      testAuth.api.linkSocialAccount({
+        body: { provider: "google", idToken: { token: idToken("sub-andi", "andi.pribadi@gmail.test", emailVerified) } },
+        headers: cookie,
+      });
 
     await expect(link()).rejects.toMatchObject({ statusCode: 403 });
     expect(await testDb.select().from(account).where(eq(account.userId, a.id))).toHaveLength(0);
 
     const actor = await getActor(cookie);
     await testDb.update(session).set({ mfaVerified: true }).where(eq(session.id, actor!.sessionId));
+    await expect(link(false)).rejects.toThrow(); // Google must vouch for the email even when linking explicitly
+    expect(await testDb.select().from(account).where(eq(account.userId, a.id))).toHaveLength(0);
     await link();
     const [acc] = await testDb.select().from(account).where(eq(account.userId, a.id));
     expect(acc).toMatchObject({ providerId: "google", accountId: "sub-andi", email: "andi.pribadi@gmail.test" });
