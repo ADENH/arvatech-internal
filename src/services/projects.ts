@@ -41,7 +41,7 @@ function snapshot(p: typeof project.$inferSelect, ts: (typeof termin.$inferSelec
     clientId: p.clientId, name: p.name, jenis: p.jenis, status: p.status, progress: p.progress,
     startDate: p.startDate, targetDate: p.targetDate, contractValue: p.contractValue,
     paymentScheme: p.paymentScheme, notionUrl: p.notionUrl, notes: p.notes,
-    termins: ts.map((t) => ({ seq: t.seq, label: t.label, amount: t.amount, dueDate: t.dueDate })),
+    termins: ts.map((t) => ({ id: t.id, seq: t.seq, label: t.label, amount: t.amount, dueDate: t.dueDate })),
   };
 }
 
@@ -66,7 +66,7 @@ export async function createProject(
       const rows = data.termins.length
         ? await tx
             .insert(termin)
-            .values(data.termins.map((t, i) => ({ ...t, projectId: p.id, seq: i + 1 })))
+            .values(data.termins.map(({ label, amount, dueDate }, i) => ({ label, amount, dueDate, projectId: p.id, seq: i + 1 })))
             .returning()
         : [];
       await audit({ entity: "project", entityId: p.id, action: "create", before: null, after: snapshot(p, rows) });
@@ -92,7 +92,17 @@ export async function updateProject(
       if (!before) throw new DomainError("not_found");
       await assertClientExists(tx, data.input.clientId);
       const existing = await terminsOf(tx, id);
-      const removed = existing.filter((t) => t.seq > data.termins.length);
+      const existingIds = new Set(existing.map((t) => t.id));
+      const keptIds = new Set<string>();
+      for (const [i, t] of data.termins.entries()) {
+        if (t.id === undefined) continue;
+        if (!existingIds.has(t.id) || keptIds.has(t.id)) {
+          throw new DomainError("invalid_input", { [`termins.${i}.id`]: "Termin tidak valid" });
+        }
+        keptIds.add(t.id);
+      }
+      // Termins are matched by id, never by position: a termin absent from the payload is a removal.
+      const removed = existing.filter((t) => !keptIds.has(t.id));
       if (removed.length) {
         const linked = await tx
           .select({ id: cashIn.id })
@@ -103,12 +113,13 @@ export async function updateProject(
         await tx.delete(termin).where(inArray(termin.id, removed.map((t) => t.id)));
       }
       const [after] = await tx.update(project).set(data.input).where(eq(project.id, id)).returning();
-      const bySeq = new Map(existing.map((t) => [t.seq, t]));
+      // Park seqs in a temporary range so renumbering never trips unique(project_id, seq).
+      await tx.update(termin).set({ seq: sql`${termin.seq} + 10000` }).where(eq(termin.projectId, id));
       for (const [i, t] of data.termins.entries()) {
+        const { label, amount, dueDate } = t;
         const seq = i + 1;
-        const row = bySeq.get(seq);
-        if (row) await tx.update(termin).set(t).where(eq(termin.id, row.id));
-        else await tx.insert(termin).values({ ...t, projectId: id, seq });
+        if (t.id !== undefined) await tx.update(termin).set({ label, amount, dueDate, seq }).where(eq(termin.id, t.id));
+        else await tx.insert(termin).values({ label, amount, dueDate, projectId: id, seq });
       }
       const afterTermins = await terminsOf(tx, id);
       await audit({

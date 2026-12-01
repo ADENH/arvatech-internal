@@ -82,20 +82,20 @@ describe("schemeWarning", () => {
 });
 
 describe("updateProject", () => {
-  it("replaces termins by position: updates in place, inserts extra, deletes removed", async () => {
+  it("matches termins by id: updates existing, inserts new, deletes removed", async () => {
     const editor = await seedUser("editor");
     const id = await createProject(editor, await baseInput(), T2, testDb);
     const before = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
     await updateProject(editor, id, await baseInput({ name: "Baru" }), [
-      { label: "Satu", amount: 2_000_000, dueDate: "2026-02-01" },
-      { label: "Dua", amount: 3_000_000, dueDate: "2026-03-01" },
+      { id: before[0].id, label: "Satu", amount: 2_000_000, dueDate: "2026-02-01" },
+      { id: before[1].id, label: "Dua", amount: 3_000_000, dueDate: "2026-03-01" },
       { label: "Tiga", amount: 5_000_000, dueDate: "2026-04-01" },
     ], testDb);
     const after = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
     expect(after.map((r) => r.label)).toEqual(["Satu", "Dua", "Tiga"]);
     expect(after[0].id).toBe(before[0].id);
     expect(after[1].id).toBe(before[1].id);
-    await updateProject(editor, id, await baseInput(), [{ label: "Satu", amount: 10_000_000, dueDate: "2026-02-01" }], testDb);
+    await updateProject(editor, id, await baseInput(), [{ id: after[0].id, label: "Satu", amount: 10_000_000, dueDate: "2026-02-01" }], testDb);
     expect(await testDb.select().from(termin).where(eq(termin.projectId, id))).toHaveLength(1);
     const audit = await testDb.select().from(auditLog).where(eq(auditLog.entityId, id));
     expect(audit.filter((a) => a.action === "update")).toHaveLength(2);
@@ -104,14 +104,76 @@ describe("updateProject", () => {
   it("cannot delete termin with linked cash in (nothing changes)", async () => {
     const editor = await seedUser("editor");
     const id = await createProject(editor, await baseInput(), T2, testDb);
-    const [, second] = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
+    const [first, second] = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
     await pay(id, second.id, 1_000_000);
     await expect(
-      updateProject(editor, id, await baseInput({ name: "Berubah" }), [T2[0]], testDb),
+      updateProject(editor, id, await baseInput({ name: "Berubah" }), [{ id: first.id, ...T2[0] }], testDb),
     ).rejects.toMatchObject({ code: "termin_has_payments" });
     expect(await testDb.select().from(termin).where(eq(termin.projectId, id))).toHaveLength(2);
     const [p] = await testDb.select().from(project).where(eq(project.id, id));
     expect(p.name).toBe("Situs Web");
+  });
+
+  it("removing the paid FIRST row is refused (payment cannot move to another termin)", async () => {
+    const editor = await seedUser("editor");
+    const id = await createProject(editor, await baseInput(), T2, testDb);
+    const [dp, pelunasan] = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
+    await pay(id, dp.id, 1_000_000);
+    await expect(
+      updateProject(editor, id, await baseInput(), [{ id: pelunasan.id, ...T2[1] }], testDb),
+    ).rejects.toMatchObject({ code: "termin_has_payments" });
+    const rows = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
+    expect(rows.map((r) => [r.id, r.seq, r.label])).toEqual([[dp.id, 1, "DP"], [pelunasan.id, 2, "Pelunasan"]]);
+  });
+
+  it("removing an unpaid middle termin keeps paid ones on their own cash in; seqs renumbered", async () => {
+    const editor = await seedUser("editor");
+    const three: TerminInput[] = [
+      { label: "A", amount: 1_000_000, dueDate: "2026-01-01" },
+      { label: "B", amount: 2_000_000, dueDate: "2026-02-01" },
+      { label: "C", amount: 3_000_000, dueDate: "2026-03-01" },
+    ];
+    const id = await createProject(editor, await baseInput({ contractValue: 6_000_000 }), three, testDb);
+    const [a, b, c] = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
+    await pay(id, a.id, 500_000);
+    await pay(id, c.id, 700_000);
+    await updateProject(editor, id, await baseInput({ contractValue: 4_000_000 }), [
+      { id: a.id, label: "A", amount: 1_000_000, dueDate: "2026-01-01" },
+      { id: c.id, label: "C", amount: 3_000_000, dueDate: "2026-03-01" },
+    ], testDb);
+    expect(b.id).not.toBe(a.id);
+    const rows = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
+    expect(rows.map((r) => [r.id, r.seq])).toEqual([[a.id, 1], [c.id, 2]]);
+    const got = await getProject(await seedUser("viewer"), id, testDb);
+    expect(got.termins.map((t) => [t.label, t.paid])).toEqual([["A", 500_000], ["C", 700_000]]);
+  });
+
+  it("reordering two paid termins keeps each cash in on its original termin id", async () => {
+    const editor = await seedUser("editor");
+    const id = await createProject(editor, await baseInput(), T2, testDb);
+    const [dp, pelunasan] = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
+    await pay(id, dp.id, 1_000_000);
+    await pay(id, pelunasan.id, 2_000_000);
+    await updateProject(editor, id, await baseInput(), [
+      { id: pelunasan.id, ...T2[1] },
+      { id: dp.id, ...T2[0] },
+    ], testDb);
+    const rows = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
+    expect(rows.map((r) => [r.id, r.seq])).toEqual([[pelunasan.id, 1], [dp.id, 2]]);
+    const cash = await testDb.select().from(cashIn);
+    expect(Object.fromEntries(cash.map((c) => [c.terminId, c.amount]))).toEqual({ [dp.id]: 1_000_000, [pelunasan.id]: 2_000_000 });
+  });
+
+  it("a termin id from another project is invalid_input", async () => {
+    const editor = await seedUser("editor");
+    const id = await createProject(editor, await baseInput(), T2, testDb);
+    const other = await seedProject();
+    const foreign = await seedTermin(other.id);
+    await expect(
+      updateProject(editor, id, await baseInput(), [{ id: foreign.id, ...T2[0] }], testDb),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    const [f] = await testDb.select().from(termin).where(eq(termin.id, foreign.id));
+    expect(f.projectId).toBe(other.id);
   });
 
   it("a paid termin may change label/amount/dueDate", async () => {
@@ -119,7 +181,11 @@ describe("updateProject", () => {
     const id = await createProject(editor, await baseInput(), T2, testDb);
     const [first] = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
     await pay(id, first.id, 1_000_000);
-    await updateProject(editor, id, await baseInput(), [{ label: "DP baru", amount: 3_000_000, dueDate: "2026-01-20" }, T2[1]], testDb);
+    const [, second] = await testDb.select().from(termin).where(eq(termin.projectId, id)).orderBy(termin.seq);
+    await updateProject(editor, id, await baseInput(), [
+      { id: first.id, label: "DP baru", amount: 3_000_000, dueDate: "2026-01-20" },
+      { id: second.id, ...T2[1] },
+    ], testDb);
     const [row] = await testDb.select().from(termin).where(eq(termin.id, first.id));
     expect(row).toMatchObject({ label: "DP baru", amount: 3_000_000, dueDate: "2026-01-20" });
   });

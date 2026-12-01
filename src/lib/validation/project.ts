@@ -33,7 +33,8 @@ export type ProjectInput = {
   notionUrl: string | null;
   notes: string;
 };
-export type TerminInput = { label: string; amount: number; dueDate: string };
+/** `id` is the existing termin's id when editing a project; absent for new rows. */
+export type TerminInput = { id?: string; label: string; amount: number; dueDate: string };
 
 const dateStr = z
   .string()
@@ -75,6 +76,7 @@ export const projectInputSchema = z
   });
 
 export const terminInputSchema = z.object({
+  id: z.string().min(1).optional(),
   label: z.string().trim().min(1, "Label wajib diisi").max(200, "Label maksimal 200 karakter"),
   amount: z
     .number({ error: "Jumlah harus berupa angka" })

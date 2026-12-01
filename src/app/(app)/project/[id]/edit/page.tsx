@@ -35,7 +35,7 @@ export default async function EditProjectPage({ params }: PageProps<"/project/[i
           paymentScheme: p.paymentScheme,
           notionUrl: p.notionUrl ?? "",
           notes: p.notes,
-          termins: detail.termins.map((t) => ({ label: t.label, amount: dots(t.amount), dueDate: t.dueDate })),
+          termins: detail.termins.map((t) => ({ id: t.id, label: t.label, amount: dots(t.amount), dueDate: t.dueDate })),
         }}
       />
     </main>

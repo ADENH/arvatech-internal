@@ -17,7 +17,7 @@ export type ProjectPayload = {
   paymentScheme: PaymentScheme;
   notionUrl: string;
   notes: string;
-  termins: { label: string; amount: string; dueDate: string }[];
+  termins: { id?: string; label: string; amount: string; dueDate: string }[];
 };
 
 const num = (s: string): number => (s.trim() === "" ? NaN : Number(s));
@@ -43,6 +43,7 @@ export function toInputs(p: ProjectPayload): { input: ProjectInput; termins: Ter
       notes: p.notes,
     },
     termins: p.termins.map((t) => ({
+      id: t.id,
       label: t.label,
       amount: parseRupiah(t.amount) ?? NaN,
       dueDate: date(t.dueDate) ?? "",
