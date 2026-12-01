@@ -1,0 +1,16 @@
+# Arvatech Internal
+
+Dashboard internal proyek & keuangan (Next.js 16, Postgres). Semua perintah node/npm dijalankan lewat Docker.
+
+## Dev
+
+    cp .env.example .env          # opsional, untuk override lokal
+    docker compose up dev db mailpit
+
+App: http://localhost:3000, Mailpit: http://localhost:8025.
+
+## Test
+
+    docker compose up -d db-test
+    docker compose run --rm dev npm test
+    docker compose run --rm dev npm run typecheck
