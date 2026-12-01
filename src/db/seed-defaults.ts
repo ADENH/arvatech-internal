@@ -1,10 +1,11 @@
 import type { DB, Tx } from "./client";
 import { category, client, setting, type CategoryKind } from "./schema";
+import { INTERNAL_CLIENT_NAME } from "./internal-client";
 
 const KELUAR = ["Gaji", "Server & Hosting", "Domain", "Tools/Langganan", "Operasional", "Pajak", "Lain-lain"];
 const MASUK = ["Pembayaran Project", "Maintenance", "Lain-lain"];
 
-export const INTERNAL_CLIENT_NAME = "Internal (Arvatech)";
+export { INTERNAL_CLIENT_NAME };
 
 /** Idempotent: inserts default categories, the internal client and the settings row if missing. */
 export async function seedDefaults(db: DB | Tx): Promise<void> {

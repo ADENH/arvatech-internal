@@ -14,6 +14,11 @@ const DOMAIN_MESSAGES: Record<string, string> = {
   email_taken: "Email itu sudah terdaftar.",
   category_exists: "Kategori dengan nama itu sudah ada.",
   import_locked: "Import sudah dikunci dan tidak bisa dibuka kembali.",
+  file_too_large: "File terlalu besar. Maksimal 2 MB dan 5000 baris.",
+  invalid_csv: "File CSV tidak bisa dibaca. Pastikan baris pertama berisi nama kolom.",
+  preview_has_errors: "Masih ada baris yang error. Perbaiki file, atau centang \"Lewati baris yang error\".",
+  batch_has_links: "Data impor sebelumnya sudah dikaitkan ke project atau termin, jadi tidak bisa diganti.",
+  no_rows: "Tidak ada baris yang bisa diimpor.",
   client_internal: "Klien internal tidak bisa dihapus atau diganti namanya.",
 };
 

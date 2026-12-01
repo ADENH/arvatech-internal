@@ -5,6 +5,7 @@ const SECTIONS = [
   { href: "/pengaturan/pengguna", title: "Pengguna & peran", desc: "Tambah pengguna, ubah peran, nonaktifkan, reset TOTP." },
   { href: "/pengaturan/kategori", title: "Kategori", desc: "Kategori kas masuk dan keluar." },
   { href: "/pengaturan/keuangan", title: "Keuangan", desc: "Data lengkap sejak, saldo awal, kunci import." },
+  { href: "/pengaturan/impor", title: "Impor awal", desc: "Impor kas dari Google Sheets dan project dari Notion (CSV)." },
   { href: "/pengaturan/audit", title: "Log audit", desc: "Riwayat perubahan data." },
 ];
 
