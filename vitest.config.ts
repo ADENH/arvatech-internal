@@ -8,5 +8,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
+    globalSetup: ["tests/global-setup.ts"],
+    // DB tests truncate shared tables, so test files must not run concurrently.
+    fileParallelism: false,
   },
 });
