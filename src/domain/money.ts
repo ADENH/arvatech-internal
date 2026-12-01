@@ -24,7 +24,7 @@ export function parseRupiah(input: string): number | null {
       return null;
     }
   }
-  if (!/^(\d+|\d{1,3}([.,]\d{3})+)$/.test(s)) return null;
+  if (!/^(\d+|\d{1,3}([.,])\d{3}(\2\d{3})*)$/.test(s)) return null;
 
   const n = Number(s.replace(/[.,]/g, ''));
   if (!Number.isSafeInteger(n)) return null;

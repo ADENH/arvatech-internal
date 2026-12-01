@@ -18,6 +18,18 @@ describe('parseRupiah', () => {
   });
   test('letters are null', () => expect(parseRupiah('abc')).toBeNull());
   test('plain digits', () => expect(parseRupiah('  500000 ')).toBe(500000));
+  test('mixed separators are null', () => {
+    expect(parseRupiah('1.500.000,000')).toBeNull();
+    expect(parseRupiah('1,500.000')).toBeNull();
+  });
+  test('regression guards', () => {
+    expect(parseRupiah('1.500.000,00')).toBe(1500000);
+    expect(parseRupiah('1,500,000.00')).toBe(1500000);
+    expect(parseRupiah('1.500')).toBe(1500);
+    expect(parseRupiah('Rp1.500.000')).toBe(1500000);
+    expect(parseRupiah('-Rp 1.000')).toBe(-1000);
+    expect(parseRupiah('1,5')).toBeNull();
+  });
 });
 
 describe('formatRupiah', () => {
