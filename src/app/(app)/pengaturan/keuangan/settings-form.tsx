@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { parseSaldoAwalInput, SALDO_FORMAT_ERROR } from "@/lib/validation/settings";
 import { updateSettingsAction } from "../actions";
 
 type Initial = { dataLengkapSejak: string; saldoAwal: number | null; importLocked: boolean };
@@ -23,12 +24,14 @@ export function SettingsForm({ initial }: { initial: Initial }) {
         setError(null);
         setFields({});
         setSaved(false);
-        const trimmed = saldo.trim();
-        const saldoAwal = trimmed === "" ? null : Number(trimmed);
+        if (parseSaldoAwalInput(saldo) === "invalid") {
+          setFields({ saldoAwal: SALDO_FORMAT_ERROR });
+          return;
+        }
         start(async () => {
           const res = await updateSettingsAction({
             dataLengkapSejak: since,
-            saldoAwal,
+            saldoAwal: saldo,
             importLocked: locked,
           });
           if (res.ok) setSaved(true);

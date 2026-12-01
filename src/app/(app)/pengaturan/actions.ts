@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/lib/auth/actor";
 import { toActionError, type ActionResult } from "@/lib/action-result";
 import { createCategory, updateCategory, type CategoryPatch, type NewCategoryInput } from "@/services/categories";
+import { parseSaldoAwalInput, SALDO_FORMAT_ERROR } from "@/lib/validation/settings";
+import { DomainError } from "@/services/errors";
 import { updateSettings, type SettingsPatch } from "@/services/settings";
 import { createUser, resetTotp, updateUser, type NewUserInput, type UserPatch } from "@/services/users";
 
@@ -38,6 +40,16 @@ export async function updateCategoryAction(id: string, patch: CategoryPatch): Pr
   return run("/pengaturan/kategori", (a) => updateCategory(a, id, patch));
 }
 
-export async function updateSettingsAction(patch: SettingsPatch): Promise<ActionResult> {
-  return run("/pengaturan/keuangan", (a) => updateSettings(a, patch));
+/** `saldoAwal` arrives as the raw text and is parsed here, so a forged call cannot bypass the format check. */
+export async function updateSettingsAction(
+  patch: Omit<SettingsPatch, "saldoAwal"> & { saldoAwal?: string },
+): Promise<ActionResult> {
+  return run("/pengaturan/keuangan", (a) => {
+    const { saldoAwal: raw, ...rest } = patch;
+    if (raw === undefined) return updateSettings(a, rest);
+    if (typeof raw !== "string") throw new DomainError("invalid_input", { saldoAwal: SALDO_FORMAT_ERROR });
+    const saldoAwal = parseSaldoAwalInput(raw);
+    if (saldoAwal === "invalid") throw new DomainError("invalid_input", { saldoAwal: SALDO_FORMAT_ERROR });
+    return updateSettings(a, { ...rest, saldoAwal });
+  });
 }
