@@ -104,7 +104,14 @@ export default async function ProjectDetailPage({ params }: PageProps<"/project/
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Riwayat kas masuk</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Riwayat kas masuk</h2>
+          {canEdit && (
+            <Link href={`/kas?projectId=${p.id}`} className="text-sm text-blue-700 hover:underline">
+              Catat pembayaran
+            </Link>
+          )}
+        </div>
         {d.cashIns.length === 0 ? (
           <p className="text-sm text-zinc-600">Belum ada pembayaran.</p>
         ) : (
