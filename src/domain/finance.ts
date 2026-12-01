@@ -26,7 +26,7 @@ export function sisaTermin(amount: number, paid: number): number {
   return Math.max(0, amount - paid);
 }
 
-const BILLABLE: ProjectStatus[] = ['berjalan', 'tertunda', 'selesai'];
+export const BILLABLE: ProjectStatus[] = ['berjalan', 'tertunda', 'selesai'];
 
 export function summarizeTagihan(
   facts: TerminFact[],

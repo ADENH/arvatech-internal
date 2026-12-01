@@ -40,15 +40,28 @@ export function formatRupiah(n: number): string {
   return `${n < 0 && r !== 0 ? '-' : ''}Rp ${group(r)}`;
 }
 
-function oneDecimal(v: number): string {
-  return (Math.round(v * 10) / 10).toString().replace('.', ',');
-}
+const TIERS: [number, string][] = [
+  [1e3, 'rb'],
+  [1e6, 'jt'],
+  [1e9, 'M'],
+];
 
 export function formatRupiahCompact(n: number): string {
-  const abs = Math.abs(n);
-  const sign = n < 0 ? '-' : '';
-  if (abs >= 1e9) return `${sign}Rp ${oneDecimal(abs / 1e9)} M`;
-  if (abs >= 1e6) return `${sign}Rp ${oneDecimal(abs / 1e6)} jt`;
-  if (abs >= 1e3) return `${sign}Rp ${oneDecimal(abs / 1e3)} rb`;
-  return `${sign}Rp ${Math.round(abs)}`;
+  const abs = Math.round(Math.abs(n));
+  const sign = n < 0 && abs !== 0 ? '-' : '';
+  let idx = -1;
+  TIERS.forEach(([div], i) => {
+    if (abs >= div) idx = i;
+  });
+  while (idx >= 0) {
+    const [div, unit] = TIERS[idx];
+    const v = Math.round((abs / div) * 10) / 10;
+    // Rounding can reach 1000 of this unit (999_950 -> "1000 rb"): promote to the next tier.
+    if (v >= 1000 && idx < TIERS.length - 1) {
+      idx++;
+      continue;
+    }
+    return `${sign}Rp ${v.toString().replace('.', ',')} ${unit}`;
+  }
+  return `${sign}Rp ${abs}`;
 }

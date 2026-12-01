@@ -45,3 +45,9 @@ describe('formatRupiahCompact', () => {
   test('small', () => expect(formatRupiahCompact(500)).toBe('Rp 500'));
   test('negative', () => expect(formatRupiahCompact(-85000000)).toBe('-Rp 85 jt'));
 });
+
+describe('formatRupiahCompact tier rounding', () => {
+  test('999_950 rolls up to juta', () => expect(formatRupiahCompact(999_950)).toBe('Rp 1 jt'));
+  test('999_999_999 rolls up to miliar', () => expect(formatRupiahCompact(999_999_999)).toBe('Rp 1 M'));
+  test('999.5 rolls up to ribu', () => expect(formatRupiahCompact(999.5)).toBe('Rp 1 rb'));
+});
