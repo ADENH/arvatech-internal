@@ -2,7 +2,7 @@ import Papa from "papaparse";
 import { z } from "zod";
 import type { CategoryKind, ProjectStatus } from "@/db/schema/enums";
 import { INTERNAL_CLIENT_NAME } from "@/db/internal-client";
-import { monthKey, parseDateLoose } from "@/domain/dates";
+import { looksMonthFirst, monthKey, parseDateLoose } from "@/domain/dates";
 import { parseRupiah } from "@/domain/money";
 import { DomainError } from "@/services/errors";
 import { cashInSchema, cashOutSchema, type CashInInput, type CashOutInput } from "@/lib/validation/cash";
@@ -134,6 +134,15 @@ function requireColumns(table: CsvTable, cols: Record<string, string | undefined
   if (Object.keys(missing).length) invalid(missing);
 }
 
+/**
+ * File-level guard: if any value in the date column is only valid as month/day (US order), the column is M/D
+ * and its small-day values (e.g. 03/04) would be read with day and month swapped. Refuse the whole file.
+ */
+function rejectMonthFirst(table: CsvTable, column: string | undefined) {
+  if (column === undefined) return;
+  if (table.records.some((r) => looksMonthFirst(r.cells[column] ?? ""))) throw new DomainError("date_month_first");
+}
+
 function firstIssue(err: z.ZodError): string {
   return err.issues[0]?.message ?? "Data tidak valid";
 }
@@ -156,6 +165,7 @@ export function previewKas(csv: string, rawMapping: KasMapping, categories: Cate
   if (m.kindColumn && !m.kindValues) invalid({ kindValues: "Isi nilai jenis untuk masuk dan keluar" });
   const table = parseCsv(csv);
   requireColumns(table, { date: m.date, amount: m.amount, description: m.description, category: m.category, kindColumn: m.kindColumn });
+  rejectMonthFirst(table, m.date);
 
   const masukWord = m.kindValues ? lower(m.kindValues.masuk) : "";
   const keluarWord = m.kindValues ? lower(m.kindValues.keluar) : "";
@@ -242,6 +252,7 @@ export function previewProjects(csv: string, rawMapping: ProjectMapping): RowRes
   const m = parseMapping(projectMappingSchema, rawMapping);
   const table = parseCsv(csv);
   requireColumns(table, { name: m.name, client: m.client, status: m.status, startDate: m.startDate, notionUrl: m.notionUrl });
+  rejectMonthFirst(table, m.startDate);
 
   const statusMap = new Map<string, ProjectStatus>();
   for (const [k, v] of Object.entries(m.statusValues ?? {})) statusMap.set(lower(k), v);

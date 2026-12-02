@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { auditLog, cashIn, cashOut, client, importBatch, project, setting, termin } from "@/db/schema";
 import { INTERNAL_CLIENT_NAME } from "@/db/seed-defaults";
+import { toActionError } from "@/lib/action-result";
+import { DomainError } from "@/services/errors";
 import {
-  commitImport, parseCsv, previewKas, previewProjects, type KasMapping, type ProjectMapping,
+  commitImport, getImportPreview, parseCsv, previewKas, previewProjects, type KasMapping, type ProjectMapping,
 } from "@/services/import";
 import { categoryId, resetDb, seedProject, seedTermin, testDb } from "../helpers/db";
 import { seedUser } from "../helpers/actors";
@@ -134,6 +136,43 @@ describe("previewKas month-name dates", () => {
     const csv = 'Tanggal,Keterangan,Jumlah\n15 Januari 2026,A,1.000\n"Feb 3, 2026",B,2.000\n';
     const p = previewKas(csv, mapping);
     expect(p.rows.map((r) => r.ok && r.value.date)).toEqual(["2026-01-15", "2026-02-03"]);
+  });
+});
+
+describe("US month/day dates", () => {
+  // 03/04 alone would silently become 3 April; 1/15 proves the file is M/D, so the whole file is refused.
+  const kasMd = "Tanggal,Keterangan,Jumlah\n03/04/2026,A,1.000\n1/15/2026,B,2.000\n";
+  const projMd = "Name,Mulai\nA,03/04/2026\nB,12/31/2026\n";
+
+  it("previewKas and previewProjects refuse the whole file with a file-level error", () => {
+    expect(() => previewKas(kasMd, mapping)).toThrowError(/date_month_first/);
+    expect(() => previewProjects(projMd, { name: "Name", startDate: "Mulai" })).toThrowError(/date_month_first/);
+  });
+
+  it("D/M files with days above 12 are unaffected", () => {
+    const p = previewKas("Tanggal,Keterangan,Jumlah\n03/04/2026,A,1.000\n15/01/2026,B,2.000\n", mapping);
+    expect(p.rows.map((r) => r.ok && r.value.date)).toEqual(["2026-04-03", "2026-01-15"]);
+  });
+
+  it("getImportPreview and commitImport refuse too, even with skipInvalid", async () => {
+    const admin = await seedUser("admin");
+    await expect(getImportPreview(admin, "kas", kasMd, mapping, testDb)).rejects.toMatchObject({ code: "date_month_first" });
+    await expect(commitImport(admin, "kas", kasMd, mapping, { skipInvalid: true }, testDb)).rejects.toMatchObject({
+      code: "date_month_first",
+    });
+    await expect(
+      commitImport(admin, "project", projMd, { name: "Name", startDate: "Mulai" }, { skipInvalid: true }, testDb),
+    ).rejects.toMatchObject({ code: "date_month_first" });
+    expect(await testDb.select().from(cashIn)).toHaveLength(0);
+    expect(await testDb.select().from(importBatch)).toHaveLength(0);
+  });
+
+  it("maps to the Indonesian file-level message", () => {
+    expect(toActionError(new DomainError("date_month_first"))).toEqual({
+      ok: false,
+      error: "Format tanggal tampak bulan/hari (M/D). Ubah ke hari/bulan (D/M) atau YYYY-MM-DD.",
+      fields: undefined,
+    });
   });
 });
 

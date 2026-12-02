@@ -29,6 +29,18 @@ export function parseDateId(input: string): string | null {
   return null;
 }
 
+/**
+ * True when a numeric date is only valid read as month/day (US order): first part 1-12, second part 13-31,
+ * e.g. "1/15/2026". One such value means the whole column is M/D and every D/M reading of it is suspect.
+ */
+export function looksMonthFirst(input: string): boolean {
+  const m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(input.trim());
+  if (!m) return false;
+  const first = Number(m[1]);
+  const second = Number(m[2]);
+  return first >= 1 && first <= 12 && second > 12 && second <= 31;
+}
+
 // English and Indonesian month names, full and abbreviated (lowercase, without a trailing dot).
 const MONTHS: Record<string, number> = {
   january: 1, januari: 1, jan: 1,

@@ -19,6 +19,7 @@ const DOMAIN_MESSAGES: Record<string, string> = {
   preview_has_errors: "Masih ada baris yang error. Perbaiki file, atau centang \"Lewati baris yang error\".",
   batch_has_links: "Data impor sebelumnya sudah dikaitkan ke project atau termin, jadi tidak bisa diganti.",
   no_rows: "Tidak ada baris yang bisa diimpor.",
+  date_month_first: "Format tanggal tampak bulan/hari (M/D). Ubah ke hari/bulan (D/M) atau YYYY-MM-DD.",
   client_internal: "Klien internal tidak bisa dihapus atau diganti namanya.",
 };
 

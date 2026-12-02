@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addDays, monthKey, parseDateId, parseDateLoose, todayJakarta } from './dates';
+import { addDays, looksMonthFirst, monthKey, parseDateId, parseDateLoose, todayJakarta } from './dates';
 
 describe('dates', () => {
   test('todayJakarta rolls to next day at 17:30Z', () =>
@@ -48,4 +48,17 @@ describe('parseDateLoose (CSV import only)', () => {
   );
 
   test('manual-form parsing stays strict', () => expect(parseDateId('January 15, 2026')).toBeNull());
+});
+
+describe('looksMonthFirst', () => {
+  test('true only when the date is valid as M/D but not as D/M', () => {
+    expect(looksMonthFirst('1/15/2026')).toBe(true);
+    expect(looksMonthFirst('12-31-2026')).toBe(true);
+    expect(looksMonthFirst('15/1/2026')).toBe(false);
+    expect(looksMonthFirst('5/6/2026')).toBe(false);
+    expect(looksMonthFirst('13/14/2026')).toBe(false);
+    expect(looksMonthFirst('1/45/2026')).toBe(false);
+    expect(looksMonthFirst('2026-01-15')).toBe(false);
+    expect(looksMonthFirst('January 15, 2026')).toBe(false);
+  });
 });
