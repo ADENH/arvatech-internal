@@ -2,7 +2,7 @@ import Papa from "papaparse";
 import { z } from "zod";
 import type { CategoryKind, ProjectStatus } from "@/db/schema/enums";
 import { INTERNAL_CLIENT_NAME } from "@/db/internal-client";
-import { monthKey, parseDateId } from "@/domain/dates";
+import { monthKey, parseDateLoose } from "@/domain/dates";
 import { parseRupiah } from "@/domain/money";
 import { DomainError } from "@/services/errors";
 import { cashInSchema, cashOutSchema, type CashInInput, type CashOutInput } from "@/lib/validation/cash";
@@ -172,7 +172,7 @@ export function previewKas(csv: string, rawMapping: KasMapping, categories: Cate
       err(shape);
       continue;
     }
-    const date = parseDateId(cells[m.date]);
+    const date = parseDateLoose(cells[m.date]);
     if (date === null) {
       err(`Tanggal tidak valid: "${cells[m.date]}"`);
       continue;
@@ -276,7 +276,7 @@ export function previewProjects(csv: string, rawMapping: ProjectMapping): RowRes
 
     let startDate: string | null = null;
     if (m.startDate && cells[m.startDate] !== "") {
-      startDate = parseDateId(cells[m.startDate]);
+      startDate = parseDateLoose(cells[m.startDate]);
       if (startDate === null) {
         err(`Tanggal mulai tidak valid: "${cells[m.startDate]}"`);
         continue;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addDays, monthKey, parseDateId, todayJakarta } from './dates';
+import { addDays, monthKey, parseDateId, parseDateLoose, todayJakarta } from './dates';
 
 describe('dates', () => {
   test('todayJakarta rolls to next day at 17:30Z', () =>
@@ -16,4 +16,36 @@ describe('dates', () => {
   test('parseDateId rejects garbage', () => expect(parseDateId('foo')).toBeNull());
   test('addDays across month', () => expect(addDays('2026-01-31', 1)).toBe('2026-02-01'));
   test('addDays negative across year', () => expect(addDays('2026-01-01', -1)).toBe('2025-12-31'));
+});
+
+describe('parseDateLoose (CSV import only)', () => {
+  test.each([
+    ['January 15, 2026', '2026-01-15'],
+    ['january 15 2026', '2026-01-15'],
+    ['Jan 15, 2026', '2026-01-15'],
+    ['Sept. 3, 2026', '2026-09-03'],
+    ['15 January 2026', '2026-01-15'],
+    ['15 Jan 2026', '2026-01-15'],
+    ['15 Januari 2026', '2026-01-15'],
+    ['1 Mei 2026', '2026-05-01'],
+    ['17 Agustus 2026', '2026-08-17'],
+    ['15 Agu 2026', '2026-08-15'],
+    ['15 Agt 2026', '2026-08-15'],
+    ['3 Okt 2026', '2026-10-03'],
+    ['25 Des 2026', '2026-12-25'],
+    ['Desember 25, 2026', '2026-12-25'],
+    ['  March 1, 2026  ', '2026-03-01'],
+  ])('accepts %j', (input, expected) => expect(parseDateLoose(input)).toBe(expected));
+
+  test('still accepts the strict numeric formats', () => {
+    expect(parseDateLoose('31/01/2026')).toBe('2026-01-31');
+    expect(parseDateLoose('2026-02-01')).toBe('2026-02-01');
+  });
+
+  test.each(['February 30, 2026', '31 Juni 2026', 'Foo 1, 2026', 'January 2026', '15 January', 'Jan 15, 26', 'January 15, 1800', ''])(
+    'rejects %j',
+    (input) => expect(parseDateLoose(input)).toBeNull(),
+  );
+
+  test('manual-form parsing stays strict', () => expect(parseDateId('January 15, 2026')).toBeNull());
 });

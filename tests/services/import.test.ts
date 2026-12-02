@@ -119,6 +119,22 @@ describe("previewProjects", () => {
     expect(c.ok && c.value).toMatchObject({ status: "berjalan", clientName: INTERNAL_CLIENT_NAME });
     expect(d).toMatchObject({ ok: false, row: 5 });
   });
+
+  it("accepts Notion-style month-name start dates", () => {
+    const csv = 'Name,Mulai\nA,"January 15, 2026"\nB,15 Agu 2026\nC,"Foo 1, 2026"\n';
+    const [a, b, c] = previewProjects(csv, { name: "Name", startDate: "Mulai" });
+    expect(a.ok && a.value.startDate).toBe("2026-01-15");
+    expect(b.ok && b.value.startDate).toBe("2026-08-15");
+    expect(c).toMatchObject({ ok: false, row: 4 });
+  });
+});
+
+describe("previewKas month-name dates", () => {
+  it("accepts English and Indonesian month names", () => {
+    const csv = 'Tanggal,Keterangan,Jumlah\n15 Januari 2026,A,1.000\n"Feb 3, 2026",B,2.000\n';
+    const p = previewKas(csv, mapping);
+    expect(p.rows.map((r) => r.ok && r.value.date)).toEqual(["2026-01-15", "2026-02-03"]);
+  });
 });
 
 describe("commitImport", () => {
