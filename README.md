@@ -6,6 +6,7 @@ Dashboard internal proyek & keuangan (Next.js 16, Postgres). Semua perintah node
 
     cp .env.example .env          # opsional, untuk override lokal
     docker compose run --rm dev npm install   # pertama kali / saat dependensi berubah
+    docker compose run --rm dev npm run db:migrate   # migrasi + data default (kategori, klien internal, pengaturan)
     docker compose up dev db mailpit
 
 App: http://localhost:3000, Mailpit: http://localhost:8025.
