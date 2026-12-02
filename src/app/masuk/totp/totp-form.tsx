@@ -1,10 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { callAction } from "@/lib/call-action";
 import { verifyTotpAction, type VerifyState } from "./actions";
 
 export function TotpForm({ next }: { next: string }) {
-  const [state, action, pending] = useActionState<VerifyState, FormData>(verifyTotpAction, {});
+  const [state, action, pending] = useActionState<VerifyState, FormData>(async (prev, formData) => {
+    const res = await callAction(() => verifyTotpAction(prev, formData));
+    return "ok" in res ? { error: res.error } : res;
+  }, {});
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="next" value={next} />

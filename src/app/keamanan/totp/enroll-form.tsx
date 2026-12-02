@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { confirmEnrollmentAction, startEnrollmentAction, type EnrollStart } from "./actions";
 
 type Stage = { name: "idle" } | { name: "scan"; start: EnrollStart } | { name: "codes"; backupCodes: string[] };
@@ -14,20 +15,24 @@ export function EnrollForm({ next }: { next: string }) {
 
   function start() {
     setError(null);
-    startTransition(async () => setStage({ name: "scan", start: await startEnrollmentAction() }));
+    startTransition(async () => {
+      const res = await callAction(() => startEnrollmentAction());
+      if ("ok" in res) setError(res.error);
+      else setStage({ name: "scan", start: res });
+    });
   }
 
   function confirm(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const code = String(new FormData(e.currentTarget).get("code") ?? "");
     startTransition(async () => {
-      const outcome = await confirmEnrollmentAction(code);
+      const outcome = await callAction(() => confirmEnrollmentAction(code));
       if (outcome.ok) {
         setError(null);
         setStage({ name: "codes", backupCodes: outcome.backupCodes });
       } else {
         setError(outcome.error);
-        if (outcome.restart) setStage({ name: "idle" });
+        if ("restart" in outcome && outcome.restart) setStage({ name: "idle" });
       }
     });
   }

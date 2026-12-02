@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { formatRupiah } from "@/domain/money";
 import { linkPaymentsAction } from "../actions";
 
@@ -24,7 +25,7 @@ export function LinkTable({ rows, termins }: { rows: Row[]; termins: Termin[] })
       return;
     }
     startTransition(async () => {
-      const res = await linkPaymentsAction(links);
+      const res = await callAction(() => linkPaymentsAction(links));
       if (res.ok) {
         setChoice({});
         setMsg(`${res.updated ?? 0} pembayaran dikaitkan.`);

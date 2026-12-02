@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { createClientAction, deleteClientAction, updateClientAction } from "./actions";
 
 type Row = { id: string; name: string; notes: string; isInternal: boolean; projectCount: number };
@@ -34,7 +35,7 @@ export function NewClientForm() {
         setError(null);
         setFields({});
         start(async () => {
-          const res = await createClientAction({ name, notes });
+          const res = await callAction(() => createClientAction({ name, notes }));
           if (res.ok) {
             setName("");
             setNotes("");
@@ -68,7 +69,7 @@ export function ClientRow({ row, canEdit }: { row: Row; canEdit: boolean }) {
     start(async () => {
       setError(null);
       setFields({});
-      const res = await fn();
+      const res = await callAction(fn);
       if (res.ok) after?.();
       else {
         setError(res.error ?? "Terjadi kesalahan.");

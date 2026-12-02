@@ -16,6 +16,15 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+/**
+ * A server action call (POST with a Next-Action header). Not redirected without a cookie: a 307 to /masuk
+ * would reach the client as an unreadable action response. The action itself calls requireActor and returns
+ * "Sesi Anda berakhir, silakan masuk lagi." as its result.
+ */
+function isServerAction(request: NextRequest): boolean {
+  return request.method === "POST" && request.headers.has("next-action");
+}
+
 export function proxy(request: NextRequest): NextResponse {
   const isProd = process.env.NODE_ENV === "production";
   const nonce = btoa(crypto.randomUUID());
@@ -23,7 +32,7 @@ export function proxy(request: NextRequest): NextResponse {
 
   let response: NextResponse;
   const { pathname, search } = request.nextUrl;
-  if (!isPublicPath(pathname) && !SESSION_COOKIES.some((name) => request.cookies.has(name))) {
+  if (!isPublicPath(pathname) && !isServerAction(request) && !SESSION_COOKIES.some((name) => request.cookies.has(name))) {
     const url = request.nextUrl.clone();
     url.pathname = "/masuk";
     url.search = "";

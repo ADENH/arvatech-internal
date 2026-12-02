@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { parseSaldoAwalInput, SALDO_FORMAT_ERROR } from "@/lib/validation/settings";
 import { updateSettingsAction } from "../actions";
 
@@ -29,11 +30,13 @@ export function SettingsForm({ initial }: { initial: Initial }) {
           return;
         }
         start(async () => {
-          const res = await updateSettingsAction({
-            dataLengkapSejak: since,
-            saldoAwal: saldo,
-            importLocked: locked,
-          });
+          const res = await callAction(() =>
+            updateSettingsAction({
+              dataLengkapSejak: since,
+              saldoAwal: saldo,
+              importLocked: locked,
+            }),
+          );
           if (res.ok) setSaved(true);
           else {
             setError(res.error);

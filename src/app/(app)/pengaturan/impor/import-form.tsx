@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { useRouter } from "next/navigation";
 import type { CategoryKind, ProjectStatus } from "@/db/schema/enums";
 import { formatRupiah } from "@/domain/money";
@@ -233,7 +234,7 @@ export function ImportForm({ locked, categories }: { locked: boolean; categories
             onClick={() =>
               start(async () => {
                 reset();
-                const res = await previewImportAction(kind, csv, mapping());
+                const res = await callAction(() => previewImportAction(kind, csv, mapping()));
                 if (res.ok) setPreview(res.preview);
                 else {
                   setError(res.error);
@@ -332,7 +333,7 @@ export function ImportForm({ locked, categories }: { locked: boolean; categories
               start(async () => {
                 if (csv === null) return;
                 setError(null);
-                const res = await commitImportAction(kind, csv, mapping(), skipInvalid);
+                const res = await callAction(() => commitImportAction(kind, csv, mapping(), skipInvalid));
                 if (res.ok) {
                   setDone(`${res.inserted} baris berhasil diimpor.`);
                   setPreview(null);
@@ -354,7 +355,7 @@ export function ImportForm({ locked, categories }: { locked: boolean; categories
             onClick={() => {
               if (!window.confirm("Kunci impor? Setelah dikunci, impor tidak bisa dibuka kembali.")) return;
               start(async () => {
-                const res = await updateSettingsAction({ importLocked: true });
+                const res = await callAction(() => updateSettingsAction({ importLocked: true }));
                 if (res.ok) router.refresh();
                 else setError(res.error);
               });

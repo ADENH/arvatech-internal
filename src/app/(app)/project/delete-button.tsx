@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { deleteProjectAction } from "./actions";
 
 export function DeleteProjectButton({ id }: { id: string }) {
@@ -16,7 +17,7 @@ export function DeleteProjectButton({ id }: { id: string }) {
           if (!window.confirm("Hapus project ini beserta termin-nya? Tindakan ini tidak bisa dibatalkan.")) return;
           setError(null);
           startTransition(async () => {
-            const res = await deleteProjectAction(id);
+            const res = await callAction(() => deleteProjectAction(id));
             if (res && !res.ok) setError(res.error);
           });
         }}

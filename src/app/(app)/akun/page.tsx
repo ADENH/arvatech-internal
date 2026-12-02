@@ -1,11 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { account } from "@/db/schema";
-import { requireActor } from "@/lib/auth/actor";
+import { Forbidden, pageActor } from "@/lib/page-auth";
 import { LinkGoogleButton } from "./link-google-button";
 
 export default async function AkunPage() {
-  const actor = await requireActor();
+  const actor = await pageActor();
+  if (!actor) return <Forbidden />;
   const [google] = await db
     .select({ email: account.email })
     .from(account)

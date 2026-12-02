@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { deleteCashAction } from "./actions";
 
 export function DeleteCashButton({ kind, id }: { kind: "masuk" | "keluar"; id: string }) {
@@ -16,7 +17,7 @@ export function DeleteCashButton({ kind, id }: { kind: "masuk" | "keluar"; id: s
           if (!window.confirm("Hapus catatan kas ini? Tindakan ini tidak bisa dibatalkan.")) return;
           setError(null);
           startTransition(async () => {
-            const res = await deleteCashAction(kind, id);
+            const res = await callAction(() => deleteCashAction(kind, id));
             if (!res.ok) setError(res.error);
           });
         }}

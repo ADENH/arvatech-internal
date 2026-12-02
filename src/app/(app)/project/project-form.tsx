@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { toInputs, type ProjectPayload } from "@/lib/validation/project-form";
 import { JENIS_OPTIONS, SCHEME_OPTIONS, STATUS_OPTIONS, schemeWarning } from "@/lib/validation/project";
 import { saveProjectAction } from "./actions";
@@ -30,7 +31,7 @@ export function ProjectForm({ clients, initial }: Props) {
     setError(null);
     setFields({});
     startTransition(async () => {
-      const res = await saveProjectAction(v);
+      const res = await callAction(() => saveProjectAction(v));
       // On success the action redirects, so a returned value is always a failure.
       if (res && !res.ok) {
         setError(res.error);

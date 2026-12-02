@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { createCategoryAction, updateCategoryAction } from "../actions";
 
 type Row = { id: string; kind: "masuk" | "keluar"; name: string; active: boolean };
@@ -20,7 +21,7 @@ export function NewCategoryForm() {
         setError(null);
         setFields({});
         start(async () => {
-          const res = await createCategoryAction({ kind, name });
+          const res = await callAction(() => createCategoryAction({ kind, name }));
           if (res.ok) setName("");
           else {
             setError(res.error);
@@ -58,7 +59,7 @@ export function CategoryRow({ row }: { row: Row }) {
   const run = (patch: { name?: string; active?: boolean }, after?: () => void) =>
     start(async () => {
       setError(null);
-      const res = await updateCategoryAction(row.id, patch);
+      const res = await callAction(() => updateCategoryAction(row.id, patch));
       if (res.ok) after?.();
       else setError(res.fields?.name ?? res.error);
     });

@@ -34,7 +34,7 @@ export function toActionError(err: unknown): ActionResult & { ok: false } {
   }
   if (err instanceof AuthError) {
     if (err.code === "forbidden") return { ok: false, error: "Anda tidak punya izin untuk tindakan ini." };
-    return { ok: false, error: "Sesi Anda berakhir. Muat ulang halaman dan masuk kembali." };
+    return { ok: false, error: "Sesi Anda berakhir, silakan masuk lagi." };
   }
   console.error("action failed", err);
   return { ok: false, error: "Terjadi kesalahan. Coba lagi." };

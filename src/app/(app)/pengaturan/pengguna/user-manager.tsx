@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { createUserAction, resetTotpAction, updateUserAction } from "../actions";
 
 type Role = "viewer" | "editor" | "admin";
@@ -25,7 +26,7 @@ export function NewUserForm() {
         setError(null);
         setFields({});
         start(async () => {
-          const res = await createUserAction({ email, name, role });
+          const res = await callAction(() => createUserAction({ email, name, role }));
           if (res.ok) {
             setEmail("");
             setName("");
@@ -67,7 +68,7 @@ export function UserRow({ user, isSelf }: { user: Row; isSelf: boolean }) {
   const run = (fn: () => Promise<Res>) =>
     start(async () => {
       setError(null);
-      const res = await fn();
+      const res = await callAction(fn);
       if (!res.ok) setError(res.error ?? "Terjadi kesalahan.");
     });
 

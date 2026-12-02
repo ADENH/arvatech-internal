@@ -68,6 +68,17 @@ describe("proxy", () => {
     expect(proxy(req("/robots.txt")).status).toBe(200);
   });
 
+  test("a server action POST without a session cookie passes through (the action answers with its own error)", () => {
+    const action = (method: string) =>
+      new NextRequest(BASE + "/kas", { method, headers: { "Next-Action": "7f00aa", "content-type": "text/plain" } });
+    const res = proxy(action("POST"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
+    // Only a POST is a server action; a GET carrying the header is still redirected.
+    expect(proxy(action("GET")).status).toBe(307);
+  });
+
   test("/masuk-lookalike paths are not exempt", () => {
     expect(proxy(req("/masukx")).status).toBe(307);
   });

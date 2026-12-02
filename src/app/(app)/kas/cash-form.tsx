@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { callAction } from "@/lib/call-action";
 import { formatRupiah } from "@/domain/money";
 import { createCashAction } from "./actions";
 
@@ -38,7 +39,7 @@ export function CashForm({ today, categories, projects, termins, initialProjectI
     setFields({});
     setDone(false);
     startTransition(async () => {
-      const res = await createCashAction({ kind, date, amount, categoryId, description, projectId, terminId });
+      const res = await callAction(() => createCashAction({ kind, date, amount, categoryId, description, projectId, terminId }));
       if (res.ok) {
         setAmount("");
         setDescription("");
