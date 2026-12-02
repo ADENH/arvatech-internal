@@ -479,3 +479,49 @@ test('commitImport by editor is forbidden', ...);
 - [ ] **Step 2: Browser walkthrough** (dev stack + Mailpit): admin signs in by link → TOTP enrol → creates editor + viewer users → editor (separate browser profile) signs in, enrols TOTP, creates a client, a project with 2 termins, a cash in linked to termin 1, a cash out → viewer sees the dashboard numbers update, has no edit controls, and gets 403 when POSTing a server action directly (replay the editor's request with the viewer's cookies) → admin demotes the editor; the editor's next save is refused → admin resets the viewer's TOTP; viewer must enrol again → audit page shows every step.
 - [ ] **Step 3:** Console has no CSP violations on `/`, `/project/[id]`, `/kas`, `/pengaturan/impor`; response headers include CSP with nonce, HSTS absent in dev.
 - [ ] **Step 4:** Record results in `docs/superpowers/plans/2026-12-01-admin-dashboard-tahap-1.md` under a `## Verification log` heading and commit `docs: tahap 1 verification log`.
+
+## Verification log
+
+Date: 2026-12-02. Branch `feat/tahap-1` at 4605cfd. Dev stack (dev, db, db-test, mailpit) in Docker; local git-ignored `.env` with dummy secrets; browser = Claude built-in browser (one profile, so users were switched by signing out and in; the editor and replay checks also used curl with a session cookie forged for the editor against the dev DB).
+
+**Step 1 — automated**
+- PASS `npm test`: 23 files, 229 tests passed.
+- PASS `npm run typecheck`: 0 errors.
+- PASS `npm run lint`: 0 problems.
+- PASS `npm run build`: success, 20 routes listed.
+
+**Step 2 — walkthrough**
+- PASS Admin signs in by magic link, TOTP enrol (QR + manual key, code accepted), 10 backup codes shown once, lands on dashboard.
+- PASS Admin creates editor and viewer at /pengaturan/pengguna; both listed with "TOTP: belum disiapkan".
+- PASS Editor signs in by link and enrols TOTP; nav has no Pengaturan link.
+- PASS Editor creates client "PT Klien Uji", project "Website Uji" (Rp 10.000.000, 2 termins 4.000.000 + 6.000.000), cash in 4.000.000 linked to termin 1 (listed with "Termin 1DP"), cash out 750.000 (+ 1.000 used to capture the request). Needed a workaround, see FAIL 1.
+- PASS Viewer dashboard reflects the data: kas bersih bulan ini Rp 3,2 jt (4.000.000 - 751.000), profit 2026 Rp 3,2 jt, akan ditagih Rp 6 jt, project berjalan 1 dari 1, chart shows December bars.
+- PASS Viewer has no edit controls: /kas, /project, /project/[id], /klien contain no form or button besides the filters; /project/baru, /project/[id]/edit, /kas/kaitkan, /pengaturan/* render the 403 page.
+- PASS Viewer replays the editor's captured server action (`Next-Action` 4078cd08..., same body) with the viewer's cookies: refused with `{"ok":false,"error":"Anda tidak punya izin untuk tindakan ini."}`, no row written. Note: refusal is an ActionResult body with HTTP 200, not an HTTP 403 status.
+- PASS Admin demotes editor to viewer (UI): the editor's sessions are revoked; replaying the editor's save with the old cookie returns "Sesi Anda berakhir..."; with a freshly forged session for the now-viewer it returns "Anda tidak punya izin untuk tindakan ini."; no rows written. Before the demotion the same curl save succeeded.
+- PASS Admin resets viewer's TOTP: secret, lock and sessions cleared; the viewer's next sign-in goes to /keamanan/totp (enrol again).
+- PASS /pengaturan/audit lists all 12 entries (2 user create, client, project, cash in, 5 cash out, role change, TOTP reset) with WIB times.
+- PASS (a) 5 wrong TOTP codes: "Terlalu banyak percobaan. Coba lagi setelah 09:50 WIB." (DB lock 02:50 UTC = 09:50 WIB, 15 min).
+- PASS (b) `/masuk/totp?next=//evil.com` then a valid code lands on `/` (stays on-site).
+- PASS (c, partly) 375x812: KPI cards 2 per row, table (544 px) scrolls inside its card (overflow auto, 318 px wide); viewport reset to desktop afterwards. See FAIL 2 for the page-level scroll.
+- PASS (d) Cash-flow chart legend: Kas keluar red, Kas masuk green.
+- PASS (e) Import preview of `tests/fixtures/kas-sample.csv` (Kas, columns mapped by hand): 5 rows, 3 ready, 2 errors; errors on rows 5 ("31/02/2026") and 6 ("abc"); totals 2026-01 masuk 1.500.000 / keluar 250.000, 2026-02 masuk 2.000.000. Import not committed.
+
+**Step 3 — CSP / headers**
+- PASS No CSP violations (no "Refused to..." console entries, no `securitypolicyviolation` events) on `/`, `/project/[id]`, `/kas`, `/pengaturan/impor`. Only console errors: dev HMR "WebSocket connection to ws://localhost:3000/_next/hmr failed" (Docker dev noise; not a CSP report).
+- PASS Response has `Content-Security-Policy` with `nonce-...` + `strict-dynamic`; 23 nonce attributes in `/project/[id]` HTML; `Strict-Transport-Security` absent in dev; `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex, nofollow` present.
+
+**Failures**
+- FAIL 1: `seedDefaults` (default categories, internal client, settings row) is never called outside tests (no call in `scripts/`, `src/`, migrations, or README). On a fresh migrated DB the kategori select is empty, so no cash can be recorded (category is required) until categories exist. Worked around by running `seedDefaults(db)` once from a temp script. Fix idea: call it from `scripts/migrate.ts` (or a boot step) after migrating.
+- FAIL 2: At 375 px the app header (`<header class="flex items-center gap-6 ...">`) is 512 px wide, so the document scrolls horizontally (`documentElement.scrollWidth` 512 vs `clientWidth` 375; user name and "Keluar" are off-screen). Dashboard content itself fits (main right edge 359 px). Note `innerWidth` also reported 512 here, so the literal `scrollWidth <= innerWidth` check passes while the page still scrolls sideways.
+
+**Observations (not failures)**
+- "Total nilai project 2026" is Rp 0 although the one project (no start date) is worth Rp 10.000.000; presumably year attribution uses the start date.
+- The /masuk/totp step has no sign-out or "use another account" link.
+- Role/active/TOTP-reset controls use `window.confirm`, so they need a real click and an accepted dialog.
+
+**Not covered**
+- Google sign-in (dummy credentials).
+- A second real browser profile (users switched in one profile; editor actions after demotion driven by curl with a forged session).
+- Backup-code login, the Keuangan and Kategori settings pages, project edit/delete, termin edit, cash "Kaitkan pembayaran" flow, import commit and lock ("Mulai pakai"), and the production image / HSTS in production mode.
+- Any browser other than the built-in one.
