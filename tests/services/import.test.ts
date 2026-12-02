@@ -131,6 +131,37 @@ describe("previewProjects", () => {
   });
 });
 
+describe("previewProjects Notion relation clients", () => {
+  const csv = [
+    "Name,Client",
+    'A,Toko A (https://www.notion.so/Toko-A-0123abcd)',
+    'B,"PT   Maju\tJaya (https://notion.so/PT-Maju-Jaya-99?pvs=21)"',
+    'C,"Toko A (https://www.notion.so/Toko-A-0123abcd), PT B (https://www.notion.so/PT-B-4567)"',
+    'D,"PT Maju, Tbk"',
+    'E,(https://www.notion.so/Kosong-1)',
+  ].join("\n");
+  const m: ProjectMapping = { name: "Name", client: "Client" };
+
+  it("strips the Notion link, collapses whitespace and keeps only the first of several relations with a warning", () => {
+    const [a, b, c, d, e] = previewProjects(csv, m);
+    expect(a).toMatchObject({ ok: true, value: { clientName: "Toko A" } });
+    expect(a.ok && a.warning).toBeFalsy();
+    expect(b).toMatchObject({ ok: true, value: { clientName: "PT Maju Jaya" } });
+    expect(c).toMatchObject({ ok: true, value: { clientName: "Toko A" }, warning: expect.stringContaining("PT B") });
+    // A plain name (no Notion link) is not a relation list; its comma is part of the name.
+    expect(d).toMatchObject({ ok: true, value: { clientName: "PT Maju, Tbk" } });
+    expect(d.ok && d.warning).toBeFalsy();
+    expect(e).toMatchObject({ ok: true, value: { clientName: INTERNAL_CLIENT_NAME } });
+  });
+
+  it("commitImport creates clean client names, one per distinct relation", async () => {
+    const admin = await seedUser("admin");
+    await commitImport(admin, "project", csv, m, {}, testDb);
+    const names = (await testDb.select().from(client)).map((c) => c.name).sort();
+    expect(names).toEqual([INTERNAL_CLIENT_NAME, "PT Maju Jaya", "PT Maju, Tbk", "Toko A"].sort());
+  });
+});
+
 describe("previewKas month-name dates", () => {
   it("accepts English and Indonesian month names", () => {
     const csv = 'Tanggal,Keterangan,Jumlah\n15 Januari 2026,A,1.000\n"Feb 3, 2026",B,2.000\n';

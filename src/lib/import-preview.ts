@@ -143,6 +143,24 @@ function rejectMonthFirst(table: CsvTable, column: string | undefined) {
   if (table.records.some((r) => looksMonthFirst(r.cells[column] ?? ""))) throw new DomainError("date_month_first");
 }
 
+// A Notion relation exports as "Name (https://www.notion.so/Name-<id>)"; several are joined with ", ".
+const NOTION_LINK = /\s*\(https?:\/\/(?:www\.)?notion\.so\/[^)\s]*\)/gi;
+const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/**
+ * Clean a client cell: drop Notion relation links and collapse whitespace. When the cell holds several
+ * relations, the first is the client and the rest are returned in `dropped`. A cell without a Notion link is a
+ * plain name, so a comma in it (e.g. "PT Maju, Tbk") is kept.
+ */
+export function cleanClientCell(raw: string): { name: string; dropped: string[] } {
+  if (!raw.match(NOTION_LINK)) return { name: collapse(raw), dropped: [] };
+  const names = raw
+    .split(NOTION_LINK)
+    .map((part) => collapse(part.replace(/^\s*,/, "")))
+    .filter((part) => part !== "");
+  return { name: names[0] ?? "", dropped: names.slice(1) };
+}
+
 function firstIssue(err: z.ZodError): string {
   return err.issues[0]?.message ?? "Data tidak valid";
 }
@@ -266,7 +284,11 @@ export function previewProjects(csv: string, rawMapping: ProjectMapping): RowRes
     }
     const warnings: string[] = [];
 
-    let clientName = m.client ? cells[m.client] : "";
+    const cleaned = cleanClientCell(m.client ? cells[m.client] : "");
+    let clientName = cleaned.name;
+    if (cleaned.dropped.length) {
+      warnings.push(`Klien berisi ${cleaned.dropped.length + 1} relasi, pakai "${clientName}" (diabaikan: ${cleaned.dropped.join(", ")})`);
+    }
     if (clientName === "") {
       clientName = INTERNAL_CLIENT_NAME;
       if (m.client) warnings.push(`Klien kosong, pakai "${INTERNAL_CLIENT_NAME}"`);
