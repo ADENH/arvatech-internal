@@ -27,7 +27,9 @@ export default async function KasPage({ searchParams }: PageProps<"/kas">) {
   ]);
   const projectParam = one(sp.projectId);
   const projectId = projects.find((p) => p.id === projectParam)?.id;
-  const { rows, totals } = await listCash(actor, { month, kind, projectId });
+  const categoryParam = one(sp.categoryId);
+  const categoryId = categories.find((c) => c.id === categoryParam)?.id;
+  const { rows, totals } = await listCash(actor, { month, kind, projectId, categoryId });
   const canEdit = actor.role !== "viewer";
   const sel = "rounded border border-zinc-300 px-2 py-1.5 text-sm";
 
@@ -63,6 +65,23 @@ export default async function KasPage({ searchParams }: PageProps<"/kas">) {
             <option value="">Semua</option>
             <option value="masuk">Kas masuk</option>
             <option value="keluar">Kas keluar</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-medium">
+          Kategori
+          <select name="categoryId" defaultValue={categoryId ?? ""} className={sel}>
+            <option value="">Semua</option>
+            {(["masuk", "keluar"] as const).map((k) => (
+              <optgroup key={k} label={k === "masuk" ? "Kas masuk" : "Kas keluar"}>
+                {categories
+                  .filter((c) => c.kind === k)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.active ? c.name : `${c.name} (nonaktif)`}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium">

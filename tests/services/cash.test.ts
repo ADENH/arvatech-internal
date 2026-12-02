@@ -189,6 +189,9 @@ describe("listCash", () => {
     expect(onlyIn.totals).toEqual({ masuk: 3_000_000, keluar: 0 });
     const byProject = await listCash(viewer, { month: "2026-03", projectId: p.id }, testDb);
     expect(byProject.totals).toEqual({ masuk: 1_000_000, keluar: 0 });
+    const byCategory = await listCash(viewer, { month: "2026-03", categoryId: await categoryId("keluar", "Domain") }, testDb);
+    expect(byCategory.rows.map((r) => [r.kind, r.categoryName])).toEqual([["keluar", "Domain"]]);
+    expect(byCategory.totals).toEqual({ masuk: 0, keluar: 400_000 });
     const unlinked = await listCash(viewer, { month: "2026-03", unlinkedOnly: true }, testDb);
     expect(unlinked.rows.every((r) => r.kind === "masuk")).toBe(true);
     expect(unlinked.totals).toEqual({ masuk: 3_000_000, keluar: 0 }); // unlinked = no termin (project tag alone does not count)
