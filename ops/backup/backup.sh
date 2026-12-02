@@ -3,13 +3,21 @@
 #   pg_dump | age | rclone rcat
 # The object is uploaded under a ".partial" name and only renamed after the pipeline succeeded and the
 # object is non-empty, so a failed run can never overwrite a good backup made earlier the same day.
-# Env: DATABASE_URL, BACKUP_AGE_RECIPIENT (age public key), R2_BUCKET, RCLONE_CONFIG_R2_* (remote named "r2").
+# After a fully successful run: /tmp/last-success gets the epoch (used by the Docker HEALTHCHECK) and the
+# optional BACKUP_HEARTBEAT_URL (dead-man's switch, e.g. an Uptime Kuma push monitor) is pinged.
+# Env: DATABASE_URL, BACKUP_AGE_RECIPIENT (age public key), R2_BUCKET, RCLONE_CONFIG_R2_* (remote named "r2"),
+#      optional BACKUP_RETENTION (default 30d, format <N>d, minimum 7d), optional BACKUP_HEARTBEAT_URL.
 set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=retention.sh
+. "$here/retention.sh"
 
 : "${DATABASE_URL:?DATABASE_URL is not set}"
 : "${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT is not set}"
 : "${R2_BUCKET:?R2_BUCKET is not set}"
 RETENTION="${BACKUP_RETENTION:-30d}"
+validate_retention "$RETENTION"   # fail before touching anything
 
 name="$(date +%Y-%m-%d).dump.age"
 dest="r2:${R2_BUCKET}/arvatech-internal"
@@ -29,6 +37,16 @@ fi
 rclone moveto "$partial" "${dest}/${name}"
 echo "backup: uploaded ${size} bytes"
 
-# Remove old backups (and any stray .partial files) older than the retention window.
-rclone delete --min-age "$RETENTION" "${dest}"
+# Retention: only dated *.dump.age objects older than RETENTION, never the one just uploaded, never the newest 7.
+apply_retention "$dest" "$RETENTION" "$name"
+
+# Success: record it, then ping the dead-man's switch. A failed ping is logged but does not fail the backup.
+date +%s > /tmp/last-success
+if [ -n "${BACKUP_HEARTBEAT_URL:-}" ]; then
+  if wget -q -T 15 -O /dev/null "$BACKUP_HEARTBEAT_URL"; then
+    echo "backup: heartbeat sent"
+  else
+    echo "backup: WARNING heartbeat ping failed (backup itself succeeded)" >&2
+  fi
+fi
 echo "backup: done (retention ${RETENTION})"

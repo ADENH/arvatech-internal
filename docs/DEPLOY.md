@@ -106,25 +106,51 @@ node dist/user-reset-totp.js --email you@arvatech.id
    berjalan **setiap hari 02:00 WIB**; lognya tampil di *Logs* service. (Alternatif: ganti command menjadi
    `sleep infinity` dan pakai fitur *Cron* EasyPanel dengan command `backup.sh`.) Setelah deploy, uji sekali
    lewat console: `backup.sh`.
-5. Objek disimpan di `r2:$R2_BUCKET/arvatech-internal/<YYYY-MM-DD>.dump.age`; yang lebih tua dari 30 hari
-   dihapus otomatis (`BACKUP_RETENTION`, default `30d`). Dump mengalir langsung `pg_dump | age | rclone`
-   tanpa file plaintext di disk. Skrip keluar dengan kode non-nol bila ada langkah gagal dan tidak
-   menimpa backup hari itu yang sudah ada.
+5. Objek disimpan di `r2:$R2_BUCKET/arvatech-internal/<YYYY-MM-DD>.dump.age`. Dump mengalir langsung
+   `pg_dump | age | rclone` tanpa file plaintext di disk. Skrip keluar dengan kode non-nol bila ada langkah
+   gagal dan tidak menimpa backup hari itu yang sudah ada (upload lewat nama `.partial`).
+6. Retensi (`BACKUP_RETENTION`, default `30d`): format wajib `<angka>d` dan minimal `7d`; nilai lain
+   (mis. `30` tanpa satuan) ditolak sebelum apa pun dijalankan. Hanya objek `<tanggal>.dump.age` yang
+   lebih tua dari batas yang dihapus, objek yang baru diunggah tidak pernah dihapus, dan **7 backup terbaru
+   selalu disimpan** berapa pun umurnya. Logika ini diuji dengan `retention-test.sh` (lihat `DRILL.md`).
+7. **Peringatan kegagalan (wajib).** `crond` tidak memperhatikan kode keluar, jadi backup bisa gagal
+   berbulan-bulan tanpa ada yang tahu. Dua lapis pengaman:
+   - **Uptime Kuma (dead-man's switch).** Di Uptime Kuma (sudah berjalan di VPS yang sama): *Add New Monitor*,
+     *Monitor Type* = **Push**, *Heartbeat Interval* = **93600** detik (26 jam), *Retries* = 0, pilih
+     notifikasi (email/Telegram), simpan. Salin *Push URL* (bentuk
+     `https://<kuma>/api/push/<token>?status=up&msg=OK&ping=`) ke environment service `backup` sebagai
+     `BACKUP_HEARTBEAT_URL`. `backup.sh` memanggil URL itu hanya setelah backup **berhasil sepenuhnya**;
+     bila backup berhenti, Kuma menandai *down* dan mengirim notifikasi. Gagal ping hanya dicatat di log,
+     tidak menggagalkan backup.
+   - **Healthcheck Docker.** Setiap sukses menulis `/tmp/last-success`; service `backup` ditandai
+     *unhealthy* bila berkas itu tidak ada atau lebih tua dari 26 jam (container baru diberi masa tenggang
+     26 jam sejak start).
 
 ## 9. Restore dan latihan bulanan
 
-**Jadwalkan latihan restore setiap bulan** ke database kosong (bukan database produksi), lalu bandingkan
+**Jadwalkan latihan restore setiap bulan** ke database **kosong yang baru dibuat**, lalu bandingkan
 jumlah baris `project`, `termin`, `cash_in`, `cash_out`, `audit_log`. Prosedur lokal lengkap ada di
-`ops/backup/DRILL.md`. Restore dijalankan dari console service `backup` (env R2 sama); tempel private key
-ke file sementara dan hapus setelahnya:
+`ops/backup/DRILL.md`.
+
+**PERINGATAN: jangan pernah mengarahkan `TARGET_DATABASE_URL` ke database produksi.** Restore memakai
+`--clean` dan akan menimpa isinya. `restore.sh` menolak bila target sama dengan `DATABASE_URL` atau bila
+target sudah punya tabel di schema `public` (kecuali `RESTORE_FORCE=1`, jangan dipakai untuk latihan), dan
+mencetak host/database target sebelum mulai; tetap periksa sendiri sebelum menekan Enter.
+
+Dari console service `backup` (env R2 sama; tempel private key ke file sementara dan hapus setelahnya):
 
 ```bash
+# 1. buat database latihan yang kosong
+psql "$DATABASE_URL" -c "CREATE DATABASE restore_drill"
+# 2. restore ke database itu (ganti USER:PASS dan host sesuai DATABASE_URL, database = restore_drill)
 cat > /tmp/age.key      # tempel private key, lalu Ctrl+D
 AGE_IDENTITY_FILE=/tmp/age.key \
-TARGET_DATABASE_URL=postgres://USER:PASS@<project>_db:5432/DB_KOSONG \
+TARGET_DATABASE_URL=postgres://USER:PASS@<project>_db:5432/restore_drill \
   restore.sh 2026-12-01.dump.age
 rm /tmp/age.key
+# 3. bandingkan jumlah baris tabel (psql "$DATABASE_URL" vs psql ".../restore_drill"), lalu hapus
+psql "$DATABASE_URL" -c "DROP DATABASE restore_drill"
 ```
 
 Daftar objek: `rclone ls r2:$R2_BUCKET/arvatech-internal`. Untuk pemulihan bencana: deploy ulang database
-dan app, restore, lalu start app.
+dan app, buat database kosong, restore, arahkan `DATABASE_URL` app ke sana, lalu start app.
