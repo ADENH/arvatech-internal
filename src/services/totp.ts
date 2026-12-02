@@ -1,11 +1,11 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { generateSecret, verify } from "otplib";
 import QRCode from "qrcode";
 import { db, type DB, type Tx } from "@/db/client";
 import { backupCode, session, user } from "@/db/schema";
 import { AuthError, type Actor } from "@/lib/auth/actor";
-import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { backupCodeMac, decryptSecret, encryptSecret } from "@/lib/crypto";
 import { recordAudit, withWrite } from "./audit";
 import { DomainError } from "./errors";
 
@@ -95,8 +95,9 @@ async function matchTotp(secret: string, code: string, now: Date, lastStep: numb
 }
 
 function hashBackupCode(userId: string, normalized: string): string {
-  // Codes carry 40 random bits; the user id is the per-user salt.
-  return createHash("sha256").update(`${userId}:${normalized}`).digest("hex");
+  // Codes carry only 40 random bits, so the hash is keyed (HMAC under a TOTP_ENC_KEY subkey): a leaked
+  // database alone is not enough to brute-force them. The user id binds each hash to its owner.
+  return backupCodeMac(`${userId}:${normalized}`);
 }
 
 function generateBackupCodes(): string[] {

@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_BYTES = 12;
@@ -18,6 +18,15 @@ function key(): Buffer {
     throw new Error(`TOTP_ENC_KEY must be ${KEY_BYTES} bytes encoded as base64 (generate with: openssl rand -base64 32)`);
   }
   return buf;
+}
+
+/**
+ * HMAC-SHA256 of `message` under a subkey derived from TOTP_ENC_KEY (HMAC(TOTP_ENC_KEY, "backup-code")), hex.
+ * Used for backup-code hashes: without the server key a leaked hash cannot be brute-forced offline.
+ */
+export function backupCodeMac(message: string): string {
+  const subkey = createHmac("sha256", key()).update("backup-code").digest();
+  return createHmac("sha256", subkey).update(message).digest("hex");
 }
 
 /** AES-256-GCM with a random 12-byte IV. Output: base64(iv | tag | ciphertext). */

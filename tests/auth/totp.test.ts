@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { generate } from "otplib";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -360,6 +360,20 @@ describe("verifyTotp", () => {
     await enroll(b, now);
     const sid = await newSession(b.id);
     expect(await verifyTotp(b.id, sid, backupCodes[0], now, testDb)).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  test("backup codes are stored as HMAC-SHA256 under a key derived from TOTP_ENC_KEY, not a bare SHA-256", async () => {
+    const u = await seedUser("viewer", { mfaVerified: false });
+    const { backupCodes } = await enroll(u, T0());
+    const stored = (await testDb.select().from(backupCode).where(eq(backupCode.userId, u.id))).map((r) => r.codeHash);
+
+    const derived = createHmac("sha256", Buffer.from(process.env.TOTP_ENC_KEY!, "base64")).update("backup-code").digest();
+    const expected = backupCodes.map((c) => createHmac("sha256", derived).update(`${u.id}:${c.replace("-", "")}`).digest("hex"));
+    expect([...stored].sort()).toEqual([...expected].sort());
+    for (const c of backupCodes) {
+      // Without the server key, a leaked hash cannot be brute-forced offline from the user id alone.
+      expect(stored).not.toContain(createHash("sha256").update(`${u.id}:${c.replace("-", "")}`).digest("hex"));
+    }
   });
 
   test("5 wrong codes lock for 15 minutes; correct code during lock returns locked; after 15 minutes correct code passes", async () => {
