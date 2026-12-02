@@ -34,11 +34,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <>
-      <header className="flex items-center gap-6 border-b border-zinc-200 bg-white px-4 py-3">
-        <Link href="/" className="font-semibold">
+      {/* Phones: brand, name and Keluar on the first row; the nav gets its own full-width row and scrolls
+          sideways instead of widening the page. From sm up everything sits on one row. */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 bg-white px-4 py-3 sm:gap-x-6">
+        <Link href="/" className="shrink-0 font-semibold">
           Arvatech Internal
         </Link>
-        <nav className="flex flex-1 gap-4 text-sm">
+        <nav className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-4 overflow-x-auto whitespace-nowrap px-4 text-sm sm:order-none sm:mx-0 sm:w-auto sm:flex-1 sm:px-0">
           <Link href="/" className="hover:underline">
             Dasbor
           </Link>
@@ -60,7 +62,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </Link>
           )}
         </nav>
-        <span className="text-sm text-zinc-600">
+        <span
+          title={`${actor.name} (${actor.role})`}
+          className="ml-auto min-w-0 max-w-[8rem] truncate text-sm text-zinc-600 sm:ml-0 sm:max-w-xs"
+        >
           {actor.name} ({actor.role})
         </span>
         <SignOutButton />
