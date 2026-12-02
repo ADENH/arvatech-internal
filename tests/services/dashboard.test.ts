@@ -54,6 +54,21 @@ describe("getDashboard", () => {
     expect(d.year).toBe(2026);
   });
 
+  it("counts projects left out of total nilai project because they have no start date", async () => {
+    const viewer = await seedUser("viewer");
+    expect((await getDashboard(viewer, 2026, TODAY)).kartu.projectTanpaTanggal).toBe(0);
+    await seedProject({ name: "Tanpa tanggal berjalan", status: "berjalan", startDate: null, contractValue: 10_000_000 });
+    await seedProject({ name: "Tanpa tanggal tertunda", status: "tertunda", startDate: null });
+    await seedProject({ name: "Tanpa tanggal selesai", status: "selesai", startDate: null });
+    // Prospek and batal never count toward total nilai project, so they are not "missing" from it.
+    await seedProject({ name: "Tanpa tanggal prospek", status: "prospek", startDate: null });
+    await seedProject({ name: "Tanpa tanggal batal", status: "batal", startDate: null });
+    await seedProject({ name: "Bertanggal", status: "berjalan", startDate: "2026-03-01", contractValue: 7_000_000 });
+    const d = await getDashboard(viewer, 2026, TODAY);
+    expect(d.kartu.projectTanpaTanggal).toBe(3);
+    expect(d.kartu.totalNilaiProject).toBe(7_000_000);
+  });
+
   it("terminPerhatian lists late first, then due within 30 days, only countable statuses", async () => {
     const viewer = await seedUser("viewer");
     const p = await seedProject({ name: "A", status: "berjalan" });

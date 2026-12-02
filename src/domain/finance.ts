@@ -65,7 +65,12 @@ export function totalNilaiProject(
     .reduce((s, p) => s + p.contractValue, 0);
 }
 
-export type MonthRow = { month: string; masuk: number; keluar: number; net: number; complete: boolean };
+/** Projects that would count toward totalNilaiProject but cannot, because they have no start date. */
+export function projectTanpaTanggal(projects: { status: ProjectStatus; startDate: string | null }[]): number {
+  return projects.filter((p) => p.status !== 'prospek' && p.status !== 'batal' && p.startDate === null).length;
+}
+
+export type MonthRow ={ month: string; masuk: number; keluar: number; net: number; complete: boolean };
 
 type Entry = { date: string; amount: number };
 

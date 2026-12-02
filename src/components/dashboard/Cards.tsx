@@ -6,7 +6,14 @@ type Card = { label: string; value: string; title?: string; hint?: string; tone?
 export function Cards({ kartu, year }: { kartu: DashboardData["kartu"]; year: number }) {
   const money = (n: number): Pick<Card, "value" | "title"> => ({ value: formatRupiahCompact(n), title: formatRupiah(n) });
   const cards: Card[] = [
-    { label: `Total nilai project ${year}`, ...money(kartu.totalNilaiProject) },
+    {
+      label: `Total nilai project ${year}`,
+      ...money(kartu.totalNilaiProject),
+      hint:
+        kartu.projectTanpaTanggal > 0
+          ? `${kartu.projectTanpaTanggal} project tanpa tanggal mulai tidak dihitung`
+          : undefined,
+    },
     {
       label: "Project berjalan",
       value: `${kartu.projectBerjalan.berjalan} dari ${kartu.projectBerjalan.total}`,

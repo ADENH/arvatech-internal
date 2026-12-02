@@ -3,7 +3,7 @@ import { db, type DB } from "@/db/client";
 import { cashIn, cashOut, client, project, setting, termin, type ProjectStatus } from "@/db/schema";
 import { addDays, monthKey, todayJakarta } from "@/domain/dates";
 import {
-  BILLABLE, monthlyCashflow, pipelineValue, profitTahunBerjalan, saldoKas, sisaTermin, summarizeTagihan,
+  BILLABLE, monthlyCashflow, pipelineValue, profitTahunBerjalan, projectTanpaTanggal, saldoKas, sisaTermin, summarizeTagihan,
   totalNilaiProject, type MonthRow, type TerminFact,
 } from "@/domain/finance";
 import { assertRole, type Actor } from "@/lib/auth/actor";
@@ -17,6 +17,8 @@ export type DashboardData = {
   today: string;
   kartu: {
     totalNilaiProject: number;
+    /** Non-prospek, non-batal projects without a start date: they cannot be placed in a year, so are left out. */
+    projectTanpaTanggal: number;
     projectBerjalan: { berjalan: number; total: number };
     kasBersihBulanIni: number;
     profitTahunBerjalan: number;
@@ -172,6 +174,7 @@ export async function getDashboard(
     today,
     kartu: {
       totalNilaiProject: totalNilaiProject(projectRows, year),
+      projectTanpaTanggal: projectTanpaTanggal(projectRows),
       projectBerjalan: { berjalan: statusCount.berjalan, total: projectRows.length - statusCount.batal },
       kasBersihBulanIni: monthIn - monthOut,
       profitTahunBerjalan: profitTahunBerjalan(cashflow, today),
