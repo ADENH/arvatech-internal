@@ -135,8 +135,8 @@ export function ProjectForm({ clients, initial }: Props) {
         <legend className="text-sm font-semibold">Termin</legend>
         {v.termins.length === 0 && <p className="text-sm text-zinc-600">Belum ada termin.</p>}
         {v.termins.map((t, i) => (
-          <div key={i} className="grid grid-cols-[1fr_9rem_9rem_auto] items-start gap-2">
-            <div>
+          <div key={i} className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[1fr_9rem_9rem_auto]">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <input
                 aria-label={`Label termin ${i + 1}`}
                 className={input}
@@ -146,7 +146,7 @@ export function ProjectForm({ clients, initial }: Props) {
               />
               {err(`termins.${i}.label`)}
             </div>
-            <div>
+            <div className="min-w-0">
               <input
                 aria-label={`Jumlah termin ${i + 1}`}
                 className={input}
@@ -157,7 +157,7 @@ export function ProjectForm({ clients, initial }: Props) {
               />
               {err(`termins.${i}.amount`)}
             </div>
-            <div>
+            <div className="min-w-0">
               <input
                 aria-label={`Jatuh tempo termin ${i + 1}`}
                 className={input}
@@ -169,7 +169,7 @@ export function ProjectForm({ clients, initial }: Props) {
             </div>
             <button
               type="button"
-              className="rounded border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-50"
+              className="justify-self-start rounded border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-50"
               onClick={() => setV((p) => ({ ...p, termins: p.termins.filter((_, j) => j !== i) }))}
             >
               Hapus

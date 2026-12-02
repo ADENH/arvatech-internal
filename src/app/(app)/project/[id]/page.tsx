@@ -36,7 +36,7 @@ export default async function ProjectDetailPage({ params }: PageProps<"/project/
         )}
       </div>
 
-      <dl className="grid max-w-2xl grid-cols-[10rem_1fr] gap-y-2 text-sm">
+      <dl className="grid max-w-2xl grid-cols-[10rem_1fr] gap-y-2 text-sm [&>dd]:min-w-0 [&>dd]:break-words">
         <dt className="text-zinc-600">Jenis</dt>
         <dd>{jenisLabel(p.jenis)}</dd>
         <dt className="text-zinc-600">Status</dt>
@@ -118,9 +118,9 @@ export default async function ProjectDetailPage({ params }: PageProps<"/project/
           <ul className="flex flex-col divide-y divide-zinc-100 text-sm">
             {d.cashIns.map((c) => (
               <li key={c.id} className="flex gap-4 py-2">
-                <span className="w-28 text-zinc-600">{c.date}</span>
-                <span className="w-36 text-right">{formatRupiah(c.amount)}</span>
-                <span>{c.description || "-"}</span>
+                <span className="w-28 shrink-0 text-zinc-600">{c.date}</span>
+                <span className="w-36 shrink-0 text-right">{formatRupiah(c.amount)}</span>
+                <span className="min-w-0 break-words">{c.description || "-"}</span>
               </li>
             ))}
           </ul>

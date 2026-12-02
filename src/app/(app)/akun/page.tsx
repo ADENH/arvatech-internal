@@ -14,7 +14,7 @@ export default async function AkunPage() {
   return (
     <main className="flex max-w-md flex-col gap-6">
       <h1 className="text-2xl font-semibold">Akun</h1>
-      <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+      <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm [&>dd]:min-w-0 [&>dd]:break-words">
         <dt className="text-zinc-600">Nama</dt>
         <dd>{actor.name}</dd>
         <dt className="text-zinc-600">Email</dt>
