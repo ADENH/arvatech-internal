@@ -12,3 +12,6 @@ tests
 npm-debug.log*
 compose.yaml
 Dockerfile
+*.key
+*.age
+*.pem

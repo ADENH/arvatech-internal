@@ -43,3 +43,10 @@ next-env.d.ts
 
 # superpowers workspace
 .superpowers/
+
+# build output of build:scripts
+/dist/
+
+# key material (never commit; e.g. age backup keys)
+*.key
+*.age

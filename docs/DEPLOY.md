@@ -81,9 +81,10 @@ node dist/user-reset-totp.js --email you@arvatech.id
 
 1. Di Cloudflare buat bucket R2 (mis. `arvatech-backups`) dan API token S3 dengan hak *Object Read & Write*
    khusus bucket itu. Catat Account ID, Access Key ID, Secret Access Key.
-2. Buat kunci age **di laptop Anda, bukan di server**:
+2. Buat kunci age **di laptop Anda, bukan di server**, dan **di luar folder repo** (mis. di home directory),
+   supaya private key tidak pernah ikut ter-commit atau masuk build context Docker:
    ```bash
-   age-keygen -o arvatech-backup.key     # mencetak "Public key: age1..."
+   age-keygen -o ~/arvatech-backup.key   # di home, BUKAN di folder repo; mencetak "Public key: age1..."
    ```
    Simpan **file private key di password manager / offline**. Hanya public key (`age1...`) yang dipasang di
    server. Tanpa private key backup tidak bisa dibuka; bila private key ada di server, enkripsi tidak
